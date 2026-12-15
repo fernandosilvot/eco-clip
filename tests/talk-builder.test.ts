@@ -72,6 +72,18 @@ test("si el modelo falla o responde mal, decide el fallback", async () => {
   assert.match(caido.meta.slidesync.validationErrors[0], /throttled/);
 });
 
+test("si el modelo acierta un bullet y falla otro, source sigue siendo model y el error queda anotado", async () => {
+  const talk = await buildTalk(
+    MANIFEST,
+    ITEMS,
+    reply('[{"slideId":"s1","bulletId":"b1","wordIndexStart":2,"wordIndexEnd":3},{"slideId":"s2","bulletId":"b2","wordIndexStart":999,"wordIndexEnd":999}]'),
+    "m",
+  );
+  assert.equal(talk.meta.slidesync.source, "model");
+  assert.deepEqual(talk.cues.map((c) => c.source), ["model", "fallback"]);
+  assert.ok(talk.meta.slidesync.validationErrors.some((e) => e.includes("s2/b2")));
+});
+
 test("rechaza talkId inseguro y JSON sin arreglo", async () => {
   await assert.rejects(buildTalk({ ...MANIFEST, talkId: "../x" }, ITEMS, reply("[]"), "m"));
   assert.equal(parseProposal("sin json"), null);

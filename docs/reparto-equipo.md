@@ -94,7 +94,7 @@ Nadie tiene que esperar: mientras tanto, cada uno avanza con `data/charla-agentc
 
 | Archivo | Reservado por | Desde | Motivo |
 | --- | --- | --- | --- |
-| — | — | — | — |
+| `lib/models.ts`, `lib/slidesync.ts`, `CLAUDE.md` | Carli | 15-12-2026 | PR `carli/modelos-ergo-nova`: modelos por defecto, `inferenceConfigFor` y reparación por bullet. Se libera al fusionar |
 
 ### Plantilla de entrega (va en la descripción de cada PR)
 

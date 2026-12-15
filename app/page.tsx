@@ -79,7 +79,7 @@ export default function Home() {
                   {usd && <> (≈ {usd} USD)</>}. El código lo validó:{" "}
                   {m.slidesync.validationErrors.length === 0
                     ? "todos los índices existen y van en orden."
-                    : `falló (${m.slidesync.validationErrors.join("; ")}) y se usó el reparto por tiempo.`}
+                    : `${m.slidesync.validationErrors.length} problemas (${m.slidesync.validationErrors.join("; ")}): los bullets afectados se repartieron por tiempo y el resto se respetó.`}
                 </td>
               </tr>
               <tr>

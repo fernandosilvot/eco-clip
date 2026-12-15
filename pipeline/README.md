@@ -18,7 +18,7 @@ s3://eco-clip-media-<cuenta>/
   talks/<talkId>.status.json             (RUNNING → DONE / FAILED, para mostrar progreso)
 ```
 
-- **Región:** us-east-1. **Modelo:** `MODEL_ID` de la Lambda (`us.amazon.nova-2-lite-v1:0` por ahora; parámetro `ModelId` del stack).
+- **Región:** us-east-1. **Modelo:** `MODEL_ID` de la Lambda (`us.amazon.ergo-1.0` por defecto, decisión del 14-12-2026; parámetro `ModelId` del stack).
 - **Manifiesto:** ver `examples/charla-agentcore.manifest.json`. `talkId` solo `[a-z0-9-]`, el manifiesto va en `jobs/<talkId>/manifest.json` y el audio bajo `raw/`; si no, la state machine termina en `ManifiestoInvalido` sin gastar nada.
 - **Fallos:** reintentos con backoff en Transcribe, Lambda y throttling de Bedrock. Si el modelo falla o responde mal, la Lambda usa el reparto proporcional y lo deja anotado en `meta.slidesync`.
 - **Falta:** render de clips (HyperFrames en Lambda) como paso siguiente después de `SlideSync`, y la lectura de slides con un modelo con visión (hoy las slides y bullets vienen en el manifiesto).

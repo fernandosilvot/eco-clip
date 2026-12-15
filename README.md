@@ -38,14 +38,13 @@ Flujo: la app escribe `jobs/<id>/manifest.json` en S3; una notificación de S3 d
 
 | Tarea | Variable | Por defecto | Precio entrada / salida por millón de tokens |
 | --- | --- | --- | --- |
-| Guion | `BEDROCK_MODEL_ID_SCRIPT` | `us.anthropic.claude-sonnet-5-5` | 2,00 / 10,00 USD |
-| Slide-sync | `BEDROCK_MODEL_ID_SLIDESYNC` | `us.anthropic.claude-sonnet-5-5` | 2,00 / 10,00 USD |
-| Tareas baratas | `BEDROCK_MODEL_ID_CHEAP` | `us.anthropic.claude-haiku-5-5` | 0,10 / 0,50 USD |
-| Alternativa sin Marketplace | cualquiera | `us.amazon.ergo-1.0` | 1,10 / 3,30 USD |
-| Alternativa multimodal, sin Marketplace | cualquiera | `us.amazon.nova-2-lite-v1:0` | 0,33 / 2,75 USD |
-| Alternativa | cualquiera | `us.openai.gpt-5.5` | por confirmar |
+| Guion | `BEDROCK_MODEL_ID_SCRIPT` | `us.amazon.nova-2-lite-v1:0` | 0,33 / 2,75 USD |
+| Slide-sync | `BEDROCK_MODEL_ID_SLIDESYNC` | `us.amazon.ergo-1.0` | 1,10 / 3,30 USD |
+| Tareas baratas | `BEDROCK_MODEL_ID_CHEAP` | `us.amazon.nova-2-lite-v1:0` | 0,33 / 2,75 USD |
+| Alternativa (bloqueada en la cuenta) | cualquiera | `us.anthropic.claude-sonnet-5-5`, `us.anthropic.claude-haiku-5-5` | 2,00 / 10,00 y 0,10 / 0,50 USD |
+| Alternativa (bloqueada en la cuenta) | cualquiera | `us.openai.gpt-5.5` | por confirmar |
 
-Los valores por defecto son provisorios: en S1 se comparan Nova 2 Lite, Ergo y Claude Haiku 5.5 con 3 charlas reales (ver `docs/plan.md`). Ergo solo acepta texto.
+Decisión del 14-12-2026: Ergo para slide-sync (acertó 12 de 12 bullets en una charla de 18 min, contra 10 de 12 de Nova 2 Lite) y Nova 2 Lite para guion y tareas baratas (unas 6 veces más barata y lee imágenes). Claude y GPT responden `AccessDeniedException: not available for this account` aunque se acepte el acuerdo de Marketplace. Ergo solo acepta texto y razona siempre: sus tokens de razonamiento se cobran como salida.
 
 Los precios de Claude son la tarifa de Anthropic; el de Ergo sale de la AWS Pricing API. Confirmar los de Bedrock en la consola antes de publicar.
 
@@ -74,7 +73,7 @@ npm run dev
 aws amplifygen3 create --name eco-clip --region us-east-1
 aws amplifygen3 integration connect s3 --name media --id <bucket> --env preview --env production
 aws amplifygen3 integration connect bedrock --name writer --app eco-clip \
-  --arn arn:aws:bedrock:us-east-1:<account>:inference-profile/us.anthropic.claude-sonnet-5-5 \
+  --arn arn:aws:bedrock:us-east-1:<account>:inference-profile/us.amazon.ergo-1.0 \
   --env preview --env production
 aws amplifygen3 deploy -e preview
 ```

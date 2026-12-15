@@ -9,7 +9,7 @@ Ante cualquier tarea de AWS, llamar primero `aws___search_documentation` con top
 ## Reglas del proyecto
 
 - Región fija: `us-east-1`, en todos los comandos, en el código y en el README. Nunca pedir ni elegir otra. Si un comando o doc dice `us-east-2`, corregirlo.
-- Modelos: Converse API con un modelo por tarea (`BEDROCK_MODEL_ID_SCRIPT`, `BEDROCK_MODEL_ID_SLIDESYNC`, `BEDROCK_MODEL_ID_CHEAP`, fallback `BEDROCK_MODEL_ID`). Opciones válidas: `us.anthropic.claude-sonnet-5-5`, `us.anthropic.claude-haiku-5-5`, `us.openai.gpt-5.5`, `us.amazon.ergo-1.0`, `us.amazon.nova-2-lite-v1:0`. El ganador sale de la comparación de S1 (`docs/plan.md`).
+- Modelos: Converse API con un modelo por tarea (`BEDROCK_MODEL_ID_SCRIPT`, `BEDROCK_MODEL_ID_SLIDESYNC`, `BEDROCK_MODEL_ID_CHEAP`, fallback `BEDROCK_MODEL_ID`). Por defecto: Ergo (`us.amazon.ergo-1.0`) para slide-sync y Nova 2 Lite (`us.amazon.nova-2-lite-v1:0`) para guion y tareas baratas (decisión del 14-12-2026, `docs/decisiones.md`). Claude y GPT dan `AccessDenied` en la cuenta: no usarlos hasta resolverlo.
 - Ergo solo acepta texto. Las slides que son imagen van a un modelo con visión (Nova 2 Lite, Claude 5.5 o GPT-5.5).
 - Ergo, Claude 5.5 y GPT-5.5 razonan: el texto no está en `content[0]`. Usar `textFrom()` de `lib/bedrock.ts` y dejar `maxTokens` con margen.
 - El modelo propone, el código decide: toda salida del modelo pasa por un validador (`lib/slidesync.ts`) con fallback determinista.

@@ -74,6 +74,99 @@ export function fallback(bullets: Bullet[], words: Word[]): Cue[] {
   });
 }
 
+/** Índices de la subsecuencia no decreciente más larga (la mayor cantidad de bullets que pueden convivir en orden). */
+function longestNonDecreasing(values: Array<number | null>): number[] {
+  const n = values.length;
+  const len: number[] = new Array(n).fill(0);
+  const prev: number[] = new Array(n).fill(-1);
+  let best = -1;
+  for (let i = 0; i < n; i++) {
+    if (values[i] == null) continue;
+    len[i] = 1;
+    for (let j = 0; j < i; j++) {
+      if (values[j] != null && values[j]! <= values[i]! && len[j] + 1 > len[i]) {
+        len[i] = len[j] + 1;
+        prev[i] = j;
+      }
+    }
+    if (best < 0 || len[i] > len[best]) best = i;
+  }
+  const keep: number[] = [];
+  for (let i = best; i >= 0; i = prev[i]) keep.unshift(i);
+  return keep;
+}
+
+/**
+ * Repara una propuesta bullet por bullet: se queda con los bullets que el modelo ubicó bien
+ * (índice entero dentro del rango y en orden con los demás) y reparte los otros, de forma
+ * proporcional, entre sus vecinos válidos. Sin ningún bullet válido equivale a `fallback`.
+ */
+export function repair(
+  bullets: Bullet[],
+  words: Word[],
+  proposal: Proposal[],
+): { cues: Cue[]; errors: string[] } {
+  const errors: string[] = [];
+  const key = (b: { slideId: string; bulletId: string }) => `${b.slideId}/${b.bulletId}`;
+  const known = new Set(bullets.map(key));
+  const byKey = new Map<string, Proposal>();
+  for (const p of proposal) {
+    const k = key(p);
+    if (!known.has(k)) errors.push(`el modelo propuso un bullet que no existe: ${k}`);
+    else if (byKey.has(k)) errors.push(`bullet repetido en la propuesta: ${k}`);
+    else byKey.set(k, p);
+  }
+
+  // Candidato de cada bullet: su wordIndexStart si es entero, está en rango y el fin no queda antes.
+  const candidate = bullets.map((b): number | null => {
+    const p = byKey.get(key(b));
+    if (!p) {
+      errors.push(`falta el bullet ${key(b)}`);
+      return null;
+    }
+    const ok =
+      Number.isInteger(p.wordIndexStart) &&
+      p.wordIndexStart >= 0 &&
+      p.wordIndexStart < words.length &&
+      !(p.wordIndexEnd < p.wordIndexStart);
+    if (!ok) errors.push(`índice inválido en ${key(b)}`);
+    return ok ? p.wordIndexStart : null;
+  });
+
+  // Un solo índice descolocado (aunque esté en rango) no debe invalidar a todos los que le siguen.
+  const kept = new Set(longestNonDecreasing(candidate));
+  bullets.forEach((b, i) => {
+    if (candidate[i] != null && !kept.has(i)) errors.push(`fuera de orden: ${key(b)}`);
+  });
+  if (!kept.size) return { cues: fallback(bullets, words), errors };
+
+  const n = bullets.length;
+  const last = Math.max(words.length - 1, 0);
+  const wordIndex = bullets.map((_, i) => (kept.has(i) ? candidate[i]! : -1));
+  // Anclas virtuales en los extremos para repartir lo que quede antes del primero y después del último.
+  let a = -1;
+  for (let i = 0; i < n; i++) {
+    if (kept.has(i)) {
+      a = i;
+      continue;
+    }
+    let b = i + 1;
+    while (b < n && !kept.has(b)) b++;
+    const wa = a < 0 ? 0 : wordIndex[a];
+    const wb = b >= n ? last : wordIndex[b];
+    wordIndex[i] = Math.min(last, Math.max(wa, Math.round(wa + ((wb - wa) * (i - a)) / (b - a))));
+  }
+  return {
+    cues: bullets.map((b, i) => ({
+      ...b,
+      wordIndex: wordIndex[i],
+      at: words[wordIndex[i]]?.start ?? 0,
+      source: kept.has(i) ? ("model" as const) : ("fallback" as const),
+    })),
+    errors,
+  };
+}
+
 export function resolveCues(
   bullets: Bullet[],
   words: Word[],
@@ -81,16 +174,19 @@ export function resolveCues(
 ): { cues: Cue[]; errors: string[] } {
   if (!proposal) return { cues: fallback(bullets, words), errors: ["sin propuesta del modelo"] };
   const errors = validate(bullets, proposal, words.length);
-  if (errors.length) return { cues: fallback(bullets, words), errors };
-  return {
-    cues: proposal.map((p, i) => ({
-      ...bullets[i],
-      wordIndex: p.wordIndexStart,
-      at: words[p.wordIndexStart].start,
-      source: "model" as const,
-    })),
-    errors: [],
-  };
+  if (!errors.length) {
+    return {
+      cues: proposal.map((p, i) => ({
+        ...bullets[i],
+        wordIndex: p.wordIndexStart,
+        at: words[p.wordIndexStart].start,
+        source: "model" as const,
+      })),
+      errors: [],
+    };
+  }
+  // Propuesta con fallas: se conserva lo que sirve y se reparan solo los bullets malos.
+  return repair(bullets, words, proposal);
 }
 
 /** Agrupa palabras en subtítulos de 1 a 4 palabras, cortando por pausas o puntuación. */

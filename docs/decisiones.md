@@ -8,6 +8,11 @@
 3. **Skills:** un solo motor de video, HyperFrames. Salen las skills de Remotion; Remotion queda solo como Plan B. Entran `apple-design`, `frontend-design` y `carrusel-generico`. Se mantienen `aws-amplify`, `amazon-bedrock`, `aws-serverless` y `aws-step-functions`.
 4. **Pruebas del día 1:** primera llamada a cada modelo y verificar que el backend de Amplify no se pause. Resultado en `docs/plan.md`.
 
+## 15 de diciembre de 2026 (Carli, pruebas del 14-12 en la cuenta 447924811196)
+
+5. **Modelos por defecto:** Ergo 1.0 para slide-sync; Nova 2 Lite para guion y tareas baratas. Claude (Sonnet y Haiku 5.5) y GPT-5.5 quedan fuera por defecto: Bedrock responde `AccessDeniedException: not available for this account` en las dos cuentas, incluso después de aceptar el acuerdo de Marketplace de Haiku (solo cobro por uso). Medición en `docs/mediciones-modelos.md`.
+6. **Reparto del guion Ergo/Nova sujeto a un voto a ciegas** del equipo: solo se midió JSON válido y citas literales, no la calidad de los momentos elegidos.
+
 ## Pendientes de decidir
 
 - Nombre final: en votación (Eco, Eco-clip, Bis, Encore, Slidesync). El repo usa `eco-clip` como nombre de trabajo.
