@@ -17,8 +17,9 @@ Hecho con la skill `aws-amplify` cargada, con aprobación del usuario para los c
 | Roles IAM con `PowerUserAccess` | PENDIENTE DE VERIFICACIÓN | Es el default del CLI: en modo `scoped` la app solo usa lo de sus integraciones; el build corre con el rol completo | `SKILL.md`, sección "Security Considerations" |
 | `npm run build:pipeline` | PENDIENTE | OK (probado el 17-12 con los PRs #2 a #4 fusionados en una copia aparte) | — |
 | Cuenta del proyecto | Sin decidir | A (730335553338) | `docs/decisiones.md` |
+| Lifecycle del bucket | `borrar-a-30-dias` sobre todo el bucket | `vencer-raw`, `vencer-transcripts`, `vencer-jobs`, `vencer-deploy` a 60 días + `abortar-multipart` (1 día). `talks/`, `renders/` y `vocab/` no vencen. Mismos nombres y días que `infra/` (PR #4) | `get-bucket-lifecycle-configuration`; `head-object`: `vocab/agentcore-es.txt` sin vencimiento, el audio de muestra vence el 13-02-2027 |
 
-Sigue pendiente: pipeline sin desplegar, regla del bucket que borra todo a los 30 días, bucket sin política que rechace HTTP, Budget, render con HyperFrames.
+Sigue pendiente: pipeline sin desplegar, bucket sin política que rechace HTTP, Budget, render con HyperFrames.
 
 ## Estados usados
 
@@ -61,7 +62,7 @@ El render de video con HyperFrames en Lambda no existe: los 3 clips de la demo s
 | Componente | Estado | Evidencia |
 | --- | --- | --- |
 | Bucket `eco-clip-media-730335553338` | DESPLEGADO Y VERIFICADO | Existe desde el 14-12. Bloqueo de acceso público completo, cifrado AES256, sin CORS. Contiene el audio de muestra, 3 transcripciones y `vocab/agentcore-es.txt`. No hay nada en `jobs/` ni `talks/` |
-| Regla de lifecycle del bucket | DESPLEGADO, **RIESGO** | `borrar-a-30-dias` sobre todo el bucket. Lo que se suba después del 13-01 se borra antes del 12-02, cuando termina la evaluación. Ver pendientes |
+| Regla de lifecycle del bucket | DESPLEGADO, **RIESGO** (resuelto el 17-12, ver la actualización) | `borrar-a-30-dias` sobre todo el bucket. Lo que se suba después del 13-01 se borra antes del 12-02, cuando termina la evaluación. Ver pendientes |
 | Notificaciones del bucket a EventBridge | PROPUESTO SIN IMPLEMENTACIÓN | `get-bucket-notification-configuration`: vacío. Las agrega `pipeline/deploy.sh` |
 | Vocabulario `eco-clip-agentcore-es` | DESPLEGADO Y VERIFICADO | `get-vocabulary`: es-US, READY. Se usó en las transcripciones `-vocab` y `-vocab2` |
 | Trabajos de Transcribe | DESPLEGADO Y VERIFICADO (uso manual) | 3 trabajos `eco-clip-muestra-agentcore-*` COMPLETED el 14-12. Resultado en `docs/plan.md`, prueba 6 |
@@ -112,7 +113,7 @@ La demo no necesita credenciales de AWS: lee `data/charla-agentcore.json` y el v
 1. Instalar las skills del Agent Toolkit y completar `docs/agent-toolkit-proof.md` (requisito del hackathon).
 2. Conectar las integraciones de S3 y Bedrock en `preview` y cargar `BEDROCK_MODEL_ID_*` (cambio de IAM: requiere aprobación).
 3. Desplegar el pipeline (`npm run deploy:pipeline`, crea roles de IAM: requiere aprobación).
-4. Ajustar el lifecycle del bucket: excluir `talks/` y los medios de la demo, o extenderlo hasta después del 12-02.
+4. ~~Ajustar el lifecycle del bucket~~: hecho el 17-12 (reglas por prefijo a 60 días; `talks/`, `renders/` y `vocab/` no vencen).
 5. Crear el Budget de 10 USD.
 6. Proteger o quitar `/api/health?deep=1`: hoy cualquiera puede generar llamadas a Bedrock.
 7. Timeout de la state machine: si pasa las 2 h, `status.json` queda en RUNNING para siempre.
