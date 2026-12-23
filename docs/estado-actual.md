@@ -52,7 +52,7 @@ El render de video con HyperFrames en Lambda no existe: los 3 clips de la demo s
 | Lambda `eco-clip-slidesync` | IMPLEMENTADO SIN DESPLIEGUE | `pipeline/functions/slidesync/index.ts`. `list-functions`: no existe |
 | Regla EventBridge `eco-clip-manifest-uploaded` | IMPLEMENTADO SIN DESPLIEGUE | En `template.yaml`. `list-rules`: no existe |
 | Stack CloudFormation `eco-clip-pipeline` | IMPLEMENTADO SIN DESPLIEGUE | `list-stacks`: no existe |
-| Render HyperFrames en Lambda | PROPUESTO SIN IMPLEMENTACIÓN | No hay código ni recursos. Los clips de `public/media/clips/` salieron de `scripts/render_vertical.py` (FFmpeg) |
+| Render HyperFrames en Lambda | IMPLEMENTADO SIN DESPLEGAR | Paso de render en `pipeline/` (contrato 6). Falta desplegar el stack de HyperFrames en la cuenta A. Los clips de `public/media/clips/` salieron de `scripts/render_vertical.py` (FFmpeg) |
 | Lectura de slides con visión / `brand.json` automático | PROPUESTO SIN IMPLEMENTACIÓN | Hoy slides, bullets y marca vienen escritos a mano en el manifiesto. `scripts/extract_brand.py` no sirve para PDFs que son imágenes (`docs/plan.md`) |
 | Carrusel PDF | PROPUESTO SIN IMPLEMENTACIÓN | Solo hay textos en `carousel[]` del JSON |
 | AWS Budget de 10 USD | PROPUESTO SIN IMPLEMENTACIÓN | `describe-budgets`: no hay ninguno de Eco-clip (la cuenta tiene otros, como `Monthly-Cost-Limit-50USD`) |

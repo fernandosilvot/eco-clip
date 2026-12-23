@@ -19,14 +19,18 @@ from constructs import Construct
 PIPELINE_DIR = Path(__file__).resolve().parents[2] / "pipeline"
 TEMPLATE = PIPELINE_DIR / "template.yaml"
 ASL = PIPELINE_DIR / "statemachine.asl.json"
-SLIDESYNC_DIST = PIPELINE_DIR / "dist" / "slidesync"
+# Lambdas de la plantilla: recurso -> carpeta que deja `npm run build:pipeline`.
+LAMBDA_DIST = {
+    "SlideSyncFunction": PIPELINE_DIR / "dist" / "slidesync",
+    "RenderClipFunction": PIPELINE_DIR / "dist" / "render",
+}
 BUILD_DIR = Path(__file__).resolve().parents[1] / ".build"
 
 # Propiedades con rutas locales que resolvía `cloudformation package`. CfnInclude
 # no las acepta como texto: se reemplazan por un valor válido y después se pisan
 # con el asset y la definición reales.
 LOCAL_PATHS = {
-    "      Code: dist/slidesync\n": '      Code: { ZipFile: "placeholder" }\n',
+    **{f"      Code: dist/{dist.name}\n": '      Code: { ZipFile: "-" }\n' for dist in LAMBDA_DIST.values()},
     "      DefinitionS3Location: statemachine.asl.json\n": '      DefinitionString: "{}"\n',
 }
 
@@ -63,14 +67,14 @@ class PipelineStack(Stack):
         bucket_name: str,
         model_id: str | None,
         bedrock_models: list[str],
+        render_parameters: dict[str, object],
         **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        if not (SLIDESYNC_DIST / "index.mjs").exists():
-            raise SystemExit(
-                f"Falta {SLIDESYNC_DIST}/index.mjs: correr `make build` (npm run build:pipeline) antes de synth."
-            )
+        for dist in LAMBDA_DIST.values():
+            if not (dist / "index.mjs").exists():
+                raise SystemExit(f"Falta {dist}/index.mjs: correr `make build` (npm run build:pipeline) antes de synth.")
 
         template = cfn_inc.CfnInclude(
             self,
@@ -79,13 +83,21 @@ class PipelineStack(Stack):
             # ModelId solo se pasa si se pidió por contexto: si no, queda el Default de la plantilla.
             parameters={"BucketName": bucket_name, **({"ModelId": model_id} if model_id else {})},
         )
+        # Los Render* que vengan por contexto pisan el Default. No van en `parameters` porque CfnInclude
+        # los volvería texto fijo y la condición RenderEnabled quedaría constante (cdk synth --strict lo rechaza).
+        for name, value in render_parameters.items():
+            if value not in (None, ""):
+                template.get_parameter(name).default = value
 
         # ---------- Código de la Lambda (antes: cloudformation package) ----------
-        code = s3_assets.Asset(self, "SlideSyncCode", path=str(SLIDESYNC_DIST))
-        fn = template.get_resource("SlideSyncFunction")
-        fn.add_property_deletion_override("Code.ZipFile")
-        fn.add_property_override("Code.S3Bucket", code.s3_bucket_name)
-        fn.add_property_override("Code.S3Key", code.s3_object_key)
+        assets = {}
+        for resource, dist in LAMBDA_DIST.items():
+            code = s3_assets.Asset(self, resource.replace("Function", "Code"), path=str(dist))
+            fn = template.get_resource(resource)
+            fn.add_property_deletion_override("Code.ZipFile")
+            fn.add_property_override("Code.S3Bucket", code.s3_bucket_name)
+            fn.add_property_override("Code.S3Key", code.s3_object_key)
+            assets[resource] = code
 
         # ---------- Definición de la state machine, embebida en la plantilla ----------
         sm = template.get_resource("StateMachine")
@@ -120,4 +132,4 @@ class PipelineStack(Stack):
         )
 
         CfnOutput(self, "BedrockInvokePolicyArn", value=managed.managed_policy_arn)
-        CfnOutput(self, "SlideSyncAsset", value=code.s3_object_url)
+        CfnOutput(self, "SlideSyncAsset", value=assets["SlideSyncFunction"].s3_object_url)

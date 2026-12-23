@@ -62,12 +62,7 @@ export const handler = async (event: Event) => {
 
   const talkKey = `talks/${manifest.talkId}.json`;
   await putJson(bucket, talkKey, talk);
-  await putJson(bucket, `talks/${manifest.talkId}.status.json`, {
-    talkId: manifest.talkId,
-    status: "DONE",
-    talkKey,
-    finishedAt: new Date().toISOString(),
-  });
+  // El estado DONE lo escribe la state machine al final: después viene el render de los clips.
 
   const s = talk.meta.slidesync;
   return {
@@ -75,7 +70,7 @@ export const handler = async (event: Event) => {
     talkKey,
     words: talk.words.length,
     cues: talk.cues.length,
-    clips: talk.clips.length,
+    clipIds: talk.clips.map((c) => c.id),
     source: s.source,
     validationErrors: s.validationErrors,
     model: s.model,

@@ -1,5 +1,5 @@
 {
-  "Comment": "Eco-clip: jobs/<talkId>/manifest.json en S3 -> Transcribe -> slide-sync con Bedrock (validado) -> talks/<talkId>.json",
+  "Comment": "Eco-clip: jobs/<talkId>/manifest.json en S3 -> Transcribe -> slide-sync con Bedrock (validado) -> talks/<talkId>.json -> render de clips con HyperFrames -> status DONE",
   "QueryLanguage": "JSONata",
   "TimeoutSeconds": 7200,
   "StartAt": "LeerManifiesto",
@@ -24,7 +24,7 @@
       "Comment": "talkId seguro, el manifiesto en su propia carpeta y el audio bajo raw/.",
       "Choices": [
         {
-          "Condition": "{% $type($manifest.talkId) = 'string' and $contains($manifest.talkId, /^[a-z0-9-]{1,64}$/) and $manifestKey = 'jobs/' & $manifest.talkId & '/manifest.json' and $type($manifest.audioKey) = 'string' and $substring($manifest.audioKey, 0, 4) = 'raw/' and $count($manifest.slides) > 0 %}",
+          "Condition": "{% $type($manifest.talkId) = 'string' and $contains($manifest.talkId, /^[a-z0-9-]{1,64}$/) and $manifestKey = 'jobs/' & $manifest.talkId & '/manifest.json' and $type($manifest.audioKey) = 'string' and $substring($manifest.audioKey, 0, 4) = 'raw/' and $count($manifest.slides) > 0 and ($not($exists($manifest.videoKey)) or ($type($manifest.videoKey) = 'string' and $substring($manifest.videoKey, 0, 4) = 'raw/')) %}",
           "Next": "MarcarEnProceso"
         }
       ],
@@ -33,7 +33,7 @@
     "ManifiestoInvalido": {
       "Type": "Fail",
       "Error": "ManifiestoInvalido",
-      "Cause": "Falta talkId [a-z0-9-], el manifiesto no está en jobs/<talkId>/manifest.json, el audio no está en raw/ o no hay slides."
+      "Cause": "Falta talkId [a-z0-9-], el manifiesto no está en jobs/<talkId>/manifest.json, el audio (o el video, si viene videoKey) no está en raw/ o no hay slides."
     },
     "MarcarEnProceso": {
       "Type": "Task",
@@ -124,6 +124,12 @@
           "transcriptKey": "{% 'transcripts/' & $manifest.talkId & '/transcribe.json' %}"
         }
       },
+      "Assign": {
+        "talkKey": "{% $states.result.Payload.talkKey %}",
+        "clipIds": "{% [$states.result.Payload.clipIds] %}",
+        "renderStateMachineArn": "${RenderStateMachineArn}",
+        "failedClips": []
+      },
       "Output": "{% $states.result.Payload %}",
       "Retry": [
         {
@@ -140,6 +146,175 @@
           "JitterStrategy": "FULL"
         }
       ],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "GuardarError", "Output": "{% $states.errorOutput %}" }],
+      "Next": "HayQueRenderizar"
+    },
+    "HayQueRenderizar": {
+      "Type": "Choice",
+      "Comment": "Sin stack de HyperFrames configurado, o sin clips, la charla se publica igual con la vista previa.",
+      "Choices": [
+        { "Condition": "{% $renderStateMachineArn != '' and $count($clipIds) > 0 %}", "Next": "MarcarRender" }
+      ],
+      "Default": "MarcarListo"
+    },
+    "MarcarRender": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:s3:putObject",
+      "Arguments": {
+        "Bucket": "{% $bucket %}",
+        "Key": "{% 'talks/' & $manifest.talkId & '.status.json' %}",
+        "ContentType": "application/json",
+        "Body": "{% $string({'talkId': $manifest.talkId, 'status': 'RUNNING', 'step': 'render', 'execution': $states.context.Execution.Name, 'startedAt': $states.context.Execution.StartTime}) %}"
+      },
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "GuardarError", "Output": "{% $states.errorOutput %}" }],
+      "Next": "RenderizarClips"
+    },
+    "RenderizarClips": {
+      "Type": "Map",
+      "Comment": "Contrato 6. Un clip que falla no frena a los demás: queda FAILED en el resultado.",
+      "Items": "{% $clipIds %}",
+      "ItemSelector": { "clipId": "{% $states.context.Map.Item.Value %}" },
+      "MaxConcurrency": "{% $number('${RenderMaxConcurrency}') %}",
+      "ItemProcessor": {
+        "ProcessorConfig": { "Mode": "INLINE" },
+        "StartAt": "PrepararClip",
+        "States": {
+          "PrepararClip": {
+            "Type": "Task",
+            "Comment": "Recorta la fuente, arma el proyecto y lo deja en el bucket de HyperFrames.",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+              "FunctionName": "${RenderClipArn}",
+              "Payload": "{% $merge([{'action': 'prepare', 'bucket': $bucket, 'talkId': $manifest.talkId, 'clipId': $states.input.clipId, 'audioKey': $manifest.audioKey, 'executionName': $states.context.Execution.Name}, $exists($manifest.videoKey) ? {'videoKey': $manifest.videoKey} : {}]) %}"
+            },
+            "Assign": { "clipId": "{% $states.input.clipId %}", "clip": "{% $states.result.Payload %}" },
+            "Retry": [
+              {
+                "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 6,
+                "BackoffRate": 2,
+                "MaxDelaySeconds": 60,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Catch": [{ "ErrorEquals": ["States.ALL"], "Assign": { "clipId": "{% $states.input.clipId %}" }, "Output": "{% $states.errorOutput %}", "Next": "ClipFallido" }],
+            "Next": "YaEstabaRenderizado"
+          },
+          "YaEstabaRenderizado": {
+            "Type": "Choice",
+            "Choices": [
+              { "Condition": "{% $clip.upToDate %}", "Assign": { "renderMs": 0 }, "Next": "ClipListo" }
+            ],
+            "Default": "RenderizarClip"
+          },
+          "RenderizarClip": {
+            "Type": "Task",
+            "Comment": "Llama a la state machine del stack de HyperFrames y espera el MP4. Los reintentos los hace ese stack.",
+            "Resource": "arn:aws:states:::states:startExecution.sync:2",
+            "Arguments": {
+              "StateMachineArn": "{% $renderStateMachineArn %}",
+              "Input": "{% $merge([$clip.renderInput, {'AWS_STEP_FUNCTIONS_STARTED_BY_EXECUTION_ID': $states.context.Execution.Id}]) %}"
+            },
+            "Assign": { "renderMs": "{% $millis() - $toMillis($states.context.State.EnteredTime) %}" },
+            "Catch": [{ "ErrorEquals": ["States.ALL"], "Output": "{% $states.errorOutput %}", "Next": "ClipFallido" }],
+            "Next": "CopiarClip"
+          },
+          "CopiarClip": {
+            "Type": "Task",
+            "Comment": "El bucket de HyperFrames vence a los 7 días: el MP4 final queda en el nuestro.",
+            "Resource": "arn:aws:states:::aws-sdk:s3:copyObject",
+            "Arguments": {
+              "CopySource": "{% $clip.copySource %}",
+              "Bucket": "{% $bucket %}",
+              "Key": "{% $clip.outputKey %}",
+              "ContentType": "video/mp4",
+              "MetadataDirective": "REPLACE",
+              "TaggingDirective": "REPLACE",
+              "Metadata": { "fingerprint": "{% $clip.fingerprint %}" }
+            },
+            "Retry": [{ "ErrorEquals": ["S3.SdkClientException", "S3.S3Exception"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+            "Catch": [{ "ErrorEquals": ["States.ALL"], "Output": "{% $states.errorOutput %}", "Next": "ClipFallido" }],
+            "Next": "ClipListo"
+          },
+          "ClipListo": {
+            "Type": "Pass",
+            "Output": {
+              "clipId": "{% $clipId %}",
+              "outputKey": "{% $clip.outputKey %}",
+              "durationS": "{% $clip.durationS %}",
+              "renderMs": "{% $renderMs %}",
+              "engine": "hyperframes",
+              "status": "SUCCEEDED"
+            },
+            "End": true
+          },
+          "ClipFallido": {
+            "Type": "Pass",
+            "Output": {
+              "clipId": "{% $clipId %}",
+              "engine": "hyperframes",
+              "status": "FAILED",
+              "error": "{% $states.input.Error %}",
+              "cause": "{% $substring($string($states.input.Cause), 0, 1000) %}"
+            },
+            "End": true
+          }
+        }
+      },
+      "Assign": {
+        "renders": "{% $states.result %}",
+        "failedClips": "{% [$states.result[status = 'FAILED'].clipId] %}"
+      },
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "GuardarError", "Output": "{% $states.errorOutput %}" }],
+      "Next": "AlgunClipListo"
+    },
+    "AlgunClipListo": {
+      "Type": "Choice",
+      "Choices": [
+        { "Condition": "{% $count($failedClips) < $count($clipIds) %}", "Next": "PublicarClips" }
+      ],
+      "Default": "RenderFallido"
+    },
+    "RenderFallido": {
+      "Type": "Pass",
+      "Output": { "Error": "RenderFallido", "Cause": "{% 'Fallaron todos los clips. El primero: ' & $renders[0].error & ' ' & $renders[0].cause %}" },
+      "Next": "GuardarError"
+    },
+    "PublicarClips": {
+      "Type": "Task",
+      "Comment": "Anota clips[].fileKey en talks/<talkId>.json. Va en Lambda porque el JSON de una charla larga supera los 256 KB de Step Functions.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${RenderClipArn}",
+        "Payload": {
+          "action": "publish",
+          "bucket": "{% $bucket %}",
+          "talkId": "{% $manifest.talkId %}",
+          "results": "{% $renders %}"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "GuardarError", "Output": "{% $states.errorOutput %}" }],
+      "Next": "MarcarListo"
+    },
+    "MarcarListo": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:s3:putObject",
+      "Arguments": {
+        "Bucket": "{% $bucket %}",
+        "Key": "{% 'talks/' & $manifest.talkId & '.status.json' %}",
+        "ContentType": "application/json",
+        "Body": "{% $string($merge([{'talkId': $manifest.talkId, 'status': 'DONE', 'talkKey': $talkKey, 'finishedAt': $now()}, $count($failedClips) > 0 ? {'failedClips': $failedClips} : {}])) %}"
+      },
       "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "GuardarError", "Output": "{% $states.errorOutput %}" }],
       "Next": "Listo"
     },

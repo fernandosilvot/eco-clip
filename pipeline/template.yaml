@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   Eco-clip pipeline (us-east-1): un manifiesto en s3://<bucket>/jobs/<talkId>/manifest.json
   dispara Step Functions -> Transcribe -> Lambda de slide-sync (Bedrock Converse + validador)
-  -> s3://<bucket>/talks/<talkId>.json. Se despliega con pipeline/deploy.sh.
+  -> s3://<bucket>/talks/<talkId>.json -> render de clips con HyperFrames. Se despliega con pipeline/deploy.sh.
 
 Parameters:
   BucketName:
@@ -12,6 +12,35 @@ Parameters:
     Type: String
     Default: us.amazon.nova-2-lite-v1:0
     Description: Perfil de inferencia us. para el slide-sync (provisorio hasta la comparación de S1)
+  RenderStackName:
+    Type: String
+    Default: ""
+    Description: >-
+      Stack de HyperFrames ya desplegado en esta cuenta y región (hyperframes lambda deploy).
+      De sus exports salen la state machine y el bucket de render. Vacío = no se renderizan clips.
+  RenderFps:
+    Type: Number
+    Default: 30
+    AllowedValues: [24, 30, 60]
+  RenderWidth:
+    Type: Number
+    Default: 1080
+  RenderHeight:
+    Type: Number
+    Default: 1920
+  RenderMaxConcurrency:
+    Type: Number
+    Default: 8
+    MinValue: 1
+    Description: Clips que se procesan a la vez
+  RenderMaxParallelChunks:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    Description: Trozos en paralelo por clip. Clips x trozos tiene que entrar en la concurrencia de Lambda de la cuenta
+
+Conditions:
+  RenderEnabled: !Not [!Equals [!Ref RenderStackName, ""]]
 
 Resources:
   # ---------- Lambda de slide-sync ----------
@@ -76,6 +105,76 @@ Resources:
       Tags:
         - { Key: project, Value: eco-clip }
 
+  # ---------- Lambda que prepara y publica los clips ----------
+  RenderClipLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  RenderClipRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: render-clip
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub arn:aws:s3:::${BucketName}/raw/*
+                  - !Sub arn:aws:s3:::${BucketName}/talks/*
+                  - !Sub arn:aws:s3:::${BucketName}/renders/*
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::${BucketName}/talks/*
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt RenderClipLogGroup.Arn
+              - !If
+                - RenderEnabled
+                - Effect: Allow
+                  Action: s3:PutObject
+                  Resource: !Sub
+                    - arn:aws:s3:::${RenderBucket}/renders/*
+                    - RenderBucket: !ImportValue { "Fn::Sub": "${RenderStackName}-RenderBucket" }
+                - !Ref AWS::NoValue
+
+  RenderClipFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: Prepara los clips de Eco-clip para HyperFrames y publica sus MP4
+      Runtime: nodejs24.x
+      # x86_64 porque el ffmpeg del paquete es de esa arquitectura (pipeline/build.mjs).
+      Architectures: [x86_64]
+      Handler: index.handler
+      Code: dist/render
+      MemorySize: 2048
+      Timeout: 900
+      EphemeralStorage: { Size: 2048 }
+      Role: !GetAtt RenderClipRole.Arn
+      Environment:
+        Variables:
+          RENDER_BUCKET: !If
+            - RenderEnabled
+            - !ImportValue { "Fn::Sub": "${RenderStackName}-RenderBucket" }
+            - !Ref AWS::NoValue
+          RENDER_FPS: !Ref RenderFps
+          RENDER_WIDTH: !Ref RenderWidth
+          RENDER_HEIGHT: !Ref RenderHeight
+          RENDER_MAX_PARALLEL_CHUNKS: !Ref RenderMaxParallelChunks
+      LoggingConfig:
+        LogGroup: !Ref RenderClipLogGroup
+        LogFormat: JSON
+      Tags:
+        - { Key: project, Value: eco-clip }
+
   # ---------- State machine ----------
   StateMachineLogGroup:
     Type: AWS::Logs::LogGroup
@@ -118,6 +217,7 @@ Resources:
                 Resource:
                   - !GetAtt SlideSyncFunction.Arn
                   - !Sub "${SlideSyncFunction.Arn}:*"
+                  - !GetAtt RenderClipFunction.Arn
               # Entrega de logs de Step Functions: estas acciones solo aceptan "*".
               - Effect: Allow
                 Action:
@@ -130,6 +230,35 @@ Resources:
                   - logs:DescribeResourcePolicies
                   - logs:DescribeLogGroups
                 Resource: "*"
+        # Ejecutar el render de HyperFrames, esperarlo (.sync) y copiar cada MP4 a nuestro bucket.
+        - !If
+          - RenderEnabled
+          - PolicyName: render
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Effect: Allow
+                  Action: states:StartExecution
+                  Resource: !ImportValue { "Fn::Sub": "${RenderStackName}-RenderStateMachineArn" }
+                - Effect: Allow
+                  Action: [states:DescribeExecution, states:StopExecution]
+                  Resource: !Sub
+                    - arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:${Name}:*
+                    - Name: !Select
+                        - 6
+                        - !Split [":", !ImportValue { "Fn::Sub": "${RenderStackName}-RenderStateMachineArn" }]
+                - Effect: Allow
+                  Action: [events:PutTargets, events:PutRule, events:DescribeRule]
+                  Resource: !Sub arn:aws:events:${AWS::Region}:${AWS::AccountId}:rule/StepFunctionsGetEventsForStepFunctionsExecutionRule
+                - Effect: Allow
+                  Action: s3:GetObject
+                  Resource: !Sub
+                    - arn:aws:s3:::${RenderBucket}/renders/*
+                    - RenderBucket: !ImportValue { "Fn::Sub": "${RenderStackName}-RenderBucket" }
+                - Effect: Allow
+                  Action: s3:PutObject
+                  Resource: !Sub arn:aws:s3:::${BucketName}/renders/*
+          - !Ref AWS::NoValue
 
   StateMachine:
     Type: AWS::StepFunctions::StateMachine
@@ -140,6 +269,12 @@ Resources:
       DefinitionS3Location: statemachine.asl.json
       DefinitionSubstitutions:
         SlideSyncArn: !GetAtt SlideSyncFunction.Arn
+        RenderClipArn: !GetAtt RenderClipFunction.Arn
+        RenderMaxConcurrency: !Ref RenderMaxConcurrency
+        RenderStateMachineArn: !If
+          - RenderEnabled
+          - !ImportValue { "Fn::Sub": "${RenderStackName}-RenderStateMachineArn" }
+          - ""
       LoggingConfiguration:
         Level: ERROR
         IncludeExecutionData: false

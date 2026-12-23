@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Despliega el pipeline de Eco-clip (Step Functions + Lambda + regla de EventBridge) en us-east-1.
+# RENDER_STACK_NAME (opcional): stack de HyperFrames ya desplegado; sin él, no se renderizan clips.
 # Crea roles de IAM: correrlo solo con el visto bueno del equipo (ver CLAUDE.md).
 set -euo pipefail
 
@@ -22,7 +23,7 @@ aws cloudformation deploy \
   --stack-name "$STACK" \
   --template-file pipeline/dist/packaged.yaml \
   --capabilities CAPABILITY_IAM \
-  --parameter-overrides "BucketName=${BUCKET}" \
+  --parameter-overrides "BucketName=${BUCKET}" ${RENDER_STACK_NAME:+"RenderStackName=${RENDER_STACK_NAME}"} \
   --tags project=eco-clip
 
 # El bucket manda sus eventos a EventBridge (necesario para la regla).

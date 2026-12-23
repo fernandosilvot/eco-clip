@@ -117,7 +117,7 @@ flowchart LR
     sfn -->|4| tr -->|transcripts/| s3
     sfn -->|5| lss <-->|Converse| bed
     lss -->|talks/talkId.json| s3
-    sfn -->|6. Map| render -->|renders/ + clips.file| s3
+    sfn -->|6. Map| render -->|renders/ + clips.fileKey| s3
     s3 -->|7. status.json + talks/*.json| web
     sfn -.-> cw
 ```

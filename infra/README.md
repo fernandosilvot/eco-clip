@@ -43,6 +43,8 @@ Se cambian en `cdk.json` o con `CTX="-c clave=valor"`.
 | `languageCode` | `es-US` | Idioma de los vocabularios |
 | `modelId` | sin valor | `MODEL_ID` de la Lambda de slide-sync. Sin valor queda el `Default` de `pipeline/template.yaml` (Ergo, provisorio hasta el voto con 3 charlas). Ej.: `CTX='-c modelId=us.amazon.nova-2-lite-v1:0'` |
 | `bedrockModels` | Ergo y Nova 2 Lite | Modelos que la Lambda y la política pueden invocar; tiene que incluir el `modelId` que se use. Ej.: `CTX='-c bedrockModels=["us.amazon.ergo-1.0"]'` |
+| `renderStackName` | sin valor | Stack de HyperFrames ya desplegado en la misma cuenta y región. Sin valor no se renderizan clips. Ej.: `CTX='-c renderStackName=<stack>'` |
+| `renderFps`, `renderWidth`, `renderHeight`, `renderMaxConcurrency`, `renderMaxParallelChunks` | sin valor | Pisan los defaults `Render*` de `pipeline/template.yaml` |
 | `budgetEmail` / `budgetUsd` | vacío / `10` | Con un email, crea el Budget mensual `eco-clip-cuenta` **sin filtro**: mide todo el gasto de la cuenta (Bedrock on-demand y Transcribe no llevan tags). Avisa al 80 % real y al 100 % previsto |
 
 ## Vocabularios
@@ -56,11 +58,11 @@ Ahí ya existen el bucket y el vocabulario, y el pipeline puede estar desplegado
 Los nombres fijos de la plantilla (`eco-clip-slidesync`, `eco-clip-pipeline`, grupos de logs) chocan entre los dos: borrar ese stack antes de desplegar `EcoClipPipeline`.
 
 ```bash
-make diff PROFILE=equipo CTX="-c manageVocabularies=false"
+make diff PROFILE=equipo CTX="-c manageVocabularies=false -c renderStackName=eco-clip-render"
 ```
 
 Desplegar crea y cambia roles de IAM: pedir el visto bueno del equipo antes (CLAUDE.md). La política `eco-clip-bedrock-invoke-*` no se adjunta sola a ningún rol (por ejemplo, el de Amplify): eso se hace a mano.
 
 ## Pendiente
 
-- Lambda de render (HyperFrames): todavía no tiene código en el repo. Cuando exista, va como un paso `Map` en la state machine y una función nueva en `EcoClipPipeline`.
+- Desplegar el pipeline con `renderStackName` y correr una charla completa. El stack de HyperFrames ya está en la cuenta del equipo (`pipeline/README.md`, "Render de clips").

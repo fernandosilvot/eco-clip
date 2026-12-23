@@ -20,7 +20,7 @@ Bucket: `eco-clip-media-<cuenta>` (hoy `eco-clip-media-730335553338`). Privado, 
 | `talks/<talkId>.json` | Lambda slide-sync | Frontend | Contrato 4 |
 | `talks/<talkId>.status.json` | State machine y Lambda | Frontend | Contrato 3 |
 | `vocab/` | Procesamiento | Transcribe | Vocabularios personalizados |
-| `renders/<talkId>/` | Worker de render (PROPUESTO) | Frontend | Contrato 6 |
+| `renders/<talkId>/` | State machine (paso de render) | Frontend | Contrato 6 |
 | `deploy/` | `pipeline/deploy.sh` | CloudFormation | Artefactos de deploy |
 
 Dueño: arquitectura (propuesta: Matías).
@@ -40,6 +40,7 @@ Tipo: `Manifest` en `pipeline/src/talk-builder.ts`. Ejemplo: `pipeline/examples/
 | `vocabulary` | No | Nombre de un vocabulario de Transcribe en READY |
 | `startAfter` | No | La charla empieza después de esta palabra |
 | `corrections` | No | `[[["asian","core"], "AgentCore"], ...]` |
+| `videoKey` | No | Empieza con `raw/`. Imagen de fondo de los clips; tiene que arrancar en el mismo momento que `audioKey`. Sin él, los clips salen sobre el fondo de la marca |
 | `videoUrl`, `carousel` | No | Se copian al resultado |
 
 Si el manifiesto no cumple, la state machine termina en `ManifiestoInvalido` sin gastar.
@@ -71,6 +72,8 @@ Mientras no se acuerde, `audioKey` sigue siendo obligatorio y alcanza para el pi
 { "talkId": "charla-agentcore", "status": "FAILED", "error": "<código>", "cause": "<detalle>", "execution": "<nombre>" }
 ```
 
+`DONE` se escribe al final, después del render. Mientras se renderizan los clips, `step` es `render`. Si algún clip falló, `DONE` trae `failedClips: ["c2"]`; si fallaron todos, el estado es `FAILED` con `RenderFallido`.
+
 El frontend consulta este archivo y no la API de Step Functions.
 **PROPUESTO**: agregar `step` con los valores `transcribe | slidesync | render | done`, y el estado `TIMED_OUT` (hoy un timeout deja el estado en RUNNING).
 
@@ -87,7 +90,7 @@ Tipo: `Talk` en `lib/demo.ts`. Ejemplo real: `data/charla-agentcore.json`. Es lo
 | `slideStarts[]` | `{ slideId, at }` |
 | `words[]` | `{ text, start, end }`: transcripción con puntuación pegada y correcciones aplicadas |
 | `cues[]` | `{ slideId, bulletId, text, at, wordIndex, source: "model" \| "fallback" }` |
-| `clips[]` | `{ id, title, hook, start, end, file? }`: `file` es la URL del MP4 cuando existe |
+| `clips[]` | `{ id, title, hook, start, end, file?, fileKey? }`: `file` es la URL del MP4 cuando existe; `fileKey` es su clave en el bucket (`renders/<talkId>/<clipId>.mp4`), que es privado: la web tiene que firmar la URL |
 | `carousel[]` | Textos de cada tarjeta |
 | `videoUrl?`, `audioUrl?` | Medios originales para el reproductor |
 | `meta` | `source`, `transcribe { language, vocabulary, corrections }`, `slidesync { model, latencyMs, inputTokens, outputTokens, validationErrors[], source }`, `builtAt` |
@@ -109,31 +112,26 @@ Funciones en `lib/slidesync.ts`: `wordsFromTranscribe`, `validate`, `resolveCues
 
 Dueño propuesto: Carli. Consumidor: Matías (Lambda) y Fernando (vista).
 
-## 6. Render de clips (PROPUESTO)
+## 6. Render de clips (PROPUESTO, implementado sin desplegar)
 
-Entrada al worker de render (una invocación por clip, para usar Map con `MaxConcurrency`):
+Lo hace la state machine después de slide-sync, con un `Map` sobre los clips. Por cada uno:
 
-```json
-{
-  "talkKey": "talks/<talkId>.json",
-  "clipId": "c1",
-  "videoKey": "raw/<talkId>/compu.mp4",
-  "slideImagesPrefix": "raw/<talkId>/slides/",
-  "format": "vertical-9x16",
-  "outputKey": "renders/<talkId>/<clipId>.mp4"
-}
-```
+1. **Preparar** (Lambda `RenderClipFunction`): recorta la fuente al tramo del clip con ffmpeg, arma el proyecto HyperFrames y lo sube al bucket de ese stack.
+2. **Renderizar**: `states:startExecution.sync:2` sobre la state machine de HyperFrames (`hyperframes lambda deploy`).
+3. **Copiar**: el MP4 pasa a `renders/<talkId>/<clipId>.mp4` de nuestro bucket, porque el de HyperFrames vence a los 7 días.
 
-Salida:
+Al final, la misma Lambda anota `clips[].fileKey` en `talks/<talkId>.json`.
+
+Resultado por clip:
 
 ```json
 { "clipId": "c1", "outputKey": "renders/<talkId>/c1.mp4", "durationS": 39.4, "renderMs": 51000, "engine": "hyperframes", "status": "SUCCEEDED" }
 ```
 
-Reglas: el motor es HyperFrames. El render nunca corre en una ruta de Next.js. El worker es idempotente: si `outputKey` ya existe con el mismo `talkKey`, devuelve `SUCCEEDED` sin volver a renderizar.
-Después de renderizar, el pipeline actualiza `clips[].file` en `talks/<talkId>.json`.
+Reglas: el motor es HyperFrames. El render nunca corre en una ruta de Next.js. El paso es idempotente: el MP4 guarda una huella del contenido, las fuentes y la configuración, y si coincide no se vuelve a renderizar. Un clip que falla no frena a los demás.
+Sin `RenderStackName` en la plantilla el paso se saltea y la charla termina en `DONE` sin MP4.
 
-Dueños propuestos: Carli (worker), Matías (paso en la state machine), Fernando (vista).
+Dueños propuestos: Carli (plantilla del clip, `pipeline/src/clip-project.ts`), Matías (state machine y Lambda), Fernando (vista).
 
 ## 7. Costos (PROPUESTO)
 

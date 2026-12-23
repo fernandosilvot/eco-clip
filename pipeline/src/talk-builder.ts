@@ -14,6 +14,7 @@ export interface Manifest {
   language?: string; // es-US por defecto
   vocabulary?: string; // vocabulario personalizado de Transcribe
   audioKey: string; // raw/...
+  videoKey?: string; // raw/...: video de fondo de los clips; arranca en el mismo momento que audioKey
   videoUrl?: string;
   startAfter?: string; // la charla empieza después de esta palabra ("arrancar")
   corrections?: Array<[string[], string]>; // edición ligera: ["asian","core"] -> "AgentCore"

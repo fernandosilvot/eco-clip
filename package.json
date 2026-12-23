@@ -12,7 +12,7 @@
     "start": "next start",
     "test": "node --test \"tests/*.test.ts\"",
     "day1": "bash scripts/day1-check.sh",
-    "build:pipeline": "esbuild pipeline/functions/slidesync/index.ts --bundle --platform=node --target=node24 --format=esm --outfile=pipeline/dist/slidesync/index.mjs --external:@aws-sdk/*",
+    "build:pipeline": "node pipeline/build.mjs",
     "deploy:pipeline": "bash pipeline/deploy.sh"
   },
   "dependencies": {
