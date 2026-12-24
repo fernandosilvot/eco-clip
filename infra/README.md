@@ -45,6 +45,7 @@ Se cambian en `cdk.json` o con `CTX="-c clave=valor"`.
 | `bedrockModels` | Ergo y Nova 2 Lite | Modelos que la Lambda y la política pueden invocar; tiene que incluir el `modelId` que se use. Ej.: `CTX='-c bedrockModels=["us.amazon.ergo-1.0"]'` |
 | `renderStackName` | sin valor | Stack de HyperFrames ya desplegado en la misma cuenta y región. Sin valor no se renderizan clips. Ej.: `CTX='-c renderStackName=<stack>'` |
 | `renderFps`, `renderWidth`, `renderHeight`, `renderMaxConcurrency`, `renderMaxParallelChunks` | sin valor | Pisan los defaults `Render*` de `pipeline/template.yaml` |
+| `slideImageMaxSide` | sin valor | Lado más largo, en píxeles, de las imágenes que salen del PDF. Pisa el default de la plantilla (1920) |
 | `budgetEmail` / `budgetUsd` | vacío / `10` | Con un email, crea el Budget mensual `eco-clip-cuenta` **sin filtro**: mide todo el gasto de la cuenta (Bedrock on-demand y Transcribe no llevan tags). Avisa al 80 % real y al 100 % previsto |
 
 ## Vocabularios

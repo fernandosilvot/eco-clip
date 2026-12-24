@@ -4,6 +4,7 @@
 
 import { S3Client, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
+import { withSlideImages } from "../../src/slide-images.ts";
 import { buildTalk, TALK_ID, type Manifest, type ModelReply } from "../../src/talk-builder.ts";
 
 const REGION = "us-east-1";
@@ -15,6 +16,7 @@ interface Event {
   bucket: string;
   manifestKey: string; // jobs/<talkId>/manifest.json
   transcriptKey: string; // transcripts/<talkId>/transcribe.json
+  slideImages?: Record<string, string>; // slideId -> imagen sacada del PDF
 }
 
 async function getJson<T>(bucket: string, key: string): Promise<T> {
@@ -58,7 +60,7 @@ export const handler = async (event: Event) => {
     throw new Error("el talkId no coincide con la carpeta del manifiesto");
 
   const transcript = await getJson<{ results: { items: never[] } }>(bucket, transcriptKey);
-  const talk = await buildTalk(manifest, transcript.results.items, propose, MODEL_ID);
+  const talk = await buildTalk(withSlideImages(manifest, event.slideImages), transcript.results.items, propose, MODEL_ID);
 
   const talkKey = `talks/${manifest.talkId}.json`;
   await putJson(bucket, talkKey, talk);

@@ -20,7 +20,9 @@ export interface Manifest {
   startAfter?: string; // la charla empieza después de esta palabra ("arrancar")
   corrections?: Array<[string[], string]>; // edición ligera: ["asian","core"] -> "AgentCore"
   brand: unknown;
-  slides: Array<{ id: string; title: string; imageKey?: string; bullets: Array<{ id: string; text: string }> }>;
+  slidesPdfKey?: string; // raw/...: de acá salen las imágenes de las diapositivas que no traen imageKey
+  // page: página del PDF, desde 1; por defecto, el orden
+  slides: Array<{ id: string; title: string; imageKey?: string; page?: number; bullets: Array<{ id: string; text: string }> }>;
   speakers?: Array<Speaker & { voice?: string }>; // voice: etiqueta de Transcribe ("spk_0")
   outro?: Outro;
   carousel?: string[];
