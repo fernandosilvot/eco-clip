@@ -7,7 +7,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { copyFile, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,15 +17,24 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import * as tar from "tar";
 import {
   buildClipHtml,
+  chimeArgs,
   cutArgs,
+  envelopeFrom,
+  faceArgs,
+  hasSlideImages,
+  pcmArgs,
   renderInput,
+  slidesInClip,
+  stillArgs,
   withRenders,
+  type ClipAssets,
   type ClipSource,
   type RenderSettings,
   type RenderTalk,
 } from "../../src/clip-project.ts";
 import { TALK_ID } from "../../src/talk-builder.ts";
 
+const PCM_HZ = 8000; // alcanza para medir el volumen de la voz
 const run = promisify(execFile);
 const s3 = new S3Client({});
 const bundled = (name: string) => fileURLToPath(new URL(name, import.meta.url));
@@ -92,36 +101,61 @@ async function sourceETag(bucket: string, key: string): Promise<string | undefin
   }
 }
 
-async function cut(inputs: { audio: string; video?: string }, output: string, clip: { start: number; end: number }, settings: RenderSettings) {
+async function ffmpeg(args: string[], inputs: Record<string, string> = {}) {
   try {
-    await run(bundled("ffmpeg"), cutArgs(inputs, output, clip, settings));
+    await run(bundled("ffmpeg"), args);
   } catch (e) {
     // El error de execFile trae el comando entero, con las URLs firmadas: no pueden llegar a los logs.
     let detail = String((e as { stderr?: string }).stderr ?? "").trim();
     for (const [name, url] of Object.entries(inputs)) if (url) detail = detail.replaceAll(url, `<${name}>`);
-    throw new Error(`ffmpeg no pudo recortar la fuente: ${detail.slice(-500) || "sin detalle"}`);
+    throw new Error(`ffmpeg no pudo preparar la fuente: ${detail.slice(-500) || "sin detalle"}`);
   }
 }
 
+const IMAGE = /\.(png|jpe?g|webp)$/i;
+
+/** Las imágenes viajan dentro del proyecto: devuelve la ruta local según la extensión de la clave. */
+function imageFile(key: string, name: string): string {
+  const ext = key.match(IMAGE)?.[0].toLowerCase();
+  if (!ext) throw new Error(`${key} tiene que ser PNG, JPG o WebP`);
+  return `assets/${name}${ext}`;
+}
+
 async function prepare(event: PrepareEvent) {
-  const { bucket, talkId, clipId, audioKey, videoKey, executionName } = event;
-  const sourceKeys = videoKey ? [audioKey, videoKey] : [audioKey];
-  if (!sourceKeys.every((key) => key.startsWith("raw/"))) throw new Error("las fuentes tienen que estar en raw/");
+  const { bucket, talkId, clipId, audioKey, executionName } = event;
   const renderBucket = env("RENDER_BUCKET");
   const settings = settingsFromEnv();
 
   const talk = await getTalk(bucket, talkId);
+  // Con las diapositivas en imagen, el video de fondo sobra y el render es más liviano.
+  const withImages = hasSlideImages(talk, clipId);
+  const videoKey = withImages ? undefined : event.videoKey;
+  const slides = withImages ? slidesInClip(talk, clipId).map((s) => ({ id: s.id, key: s.imageKey!, file: imageFile(s.imageKey!, `slide-${s.id}`) })) : [];
+  const faces = (talk.speakers ?? []).map((s, i) => {
+    if (s.videoKey) return { kind: "video" as const, key: s.videoKey, crop: s.crop, file: `assets/cara-${i}.mp4`, still: `assets/cara-${i}.png` };
+    if (s.imageKey) return { kind: "image" as const, key: s.imageKey, file: imageFile(s.imageKey, `cara-${i}`) };
+    return undefined;
+  });
+  const images = [...slides, ...faces.filter((f) => f?.kind === "image")] as Array<{ key: string; file: string }>;
+  const sourceKeys = [audioKey, ...(videoKey ? [videoKey] : []), ...slides.map((s) => s.key), ...faces.flatMap((f) => (f ? [f.key] : []))];
+  if (!sourceKeys.every((key) => key.startsWith("raw/"))) throw new Error("las fuentes tienen que estar en raw/");
   const source: ClipSource = videoKey
     ? { kind: "video", file: "assets/fuente.mp4" }
     : { kind: "audio", file: "assets/fuente.m4a" };
   const gsapFile = "assets/gsap.min.js";
-  const { html, durationS } = buildClipHtml(talk, clipId, settings, source, gsapFile);
+  const assets: ClipAssets = {
+    slides: Object.fromEntries(slides.map((s) => [s.id, s.file])),
+    faces: faces.map((f) => (f?.kind === "video" ? { kind: f.kind, file: f.file, still: f.still } : f && { kind: f.kind, file: f.file })),
+    ...(talk.outro ? { chime: "assets/cierre.m4a" } : {}),
+  };
+  // Sin el volumen de la voz: se mide después de recortar y depende solo de las fuentes, que ya entran en la huella.
+  const { html, durationS } = buildClipHtml(talk, clipId, settings, source, gsapFile, assets);
   const clip = talk.clips.find((c) => c.id === clipId)!;
 
   // Mismo contenido, misma fuente y misma configuración: el MP4 publicado sirve y no se vuelve a renderizar.
   const etags = await Promise.all(sourceKeys.map((key) => sourceETag(bucket, key)));
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify([html, settings, sourceKeys, etags, clip.start, clip.end]))
+    .update(JSON.stringify([html, settings, sourceKeys, etags, clip.start, clip.end, faces]))
     .digest("hex");
   const outputKey = `renders/${talkId}/${clipId}.mp4`;
   const result = { clipId, outputKey, durationS, fingerprint };
@@ -133,11 +167,27 @@ async function prepare(event: PrepareEvent) {
   try {
     const project = join(work, "project");
     await mkdir(join(project, "assets"), { recursive: true });
-    await writeFile(join(project, "index.html"), html);
     await copyFile(bundled("gsap.min.js"), join(project, gsapFile));
     const sign = (Key: string) => getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key }), { expiresIn: 900 });
     const inputs = { audio: await sign(audioKey), ...(videoKey ? { video: await sign(videoKey) } : {}) };
-    await cut(inputs, join(project, source.file), clip, settings);
+    await ffmpeg(cutArgs(inputs, join(project, source.file), clip, settings), inputs);
+    for (const { key, file } of images) {
+      const r = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+      await writeFile(join(project, file), await r.Body!.transformToByteArray());
+    }
+    for (const f of faces) {
+      if (f?.kind !== "video") continue;
+      const cara = await sign(f.key);
+      await ffmpeg(faceArgs(cara, join(project, f.file), clip, settings.fps, f.crop), { cara });
+      await ffmpeg(stillArgs(join(project, f.file), join(project, f.still)));
+    }
+    if (assets.chime) await ffmpeg(chimeArgs(join(project, assets.chime)));
+    if (faces.length) {
+      const pcm = join(work, "voz.pcm");
+      await ffmpeg(pcmArgs(join(project, source.file), pcm, PCM_HZ));
+      assets.envelope = envelopeFrom(await readFile(pcm), PCM_HZ);
+    }
+    await writeFile(join(project, "index.html"), buildClipHtml(talk, clipId, settings, source, gsapFile, assets).html);
 
     const archive = join(work, "project.tar.gz");
     await tar.create({ gzip: true, cwd: project, file: archive }, ["."]);

@@ -58,7 +58,8 @@ pipeline = PipelineStack(
     # hasta el voto con las 3 charlas). Así la plantilla es la única fuente del modelo.
     model_id=ctx("modelId"),
     bedrock_models=ctx("bedrockModels", ["us.amazon.ergo-1.0", "us.amazon.nova-2-lite-v1:0"]),
-    render_parameters={
+    template_parameters={
+        "SlideImageMaxSide": ctx("slideImageMaxSide"),
         "RenderStackName": ctx("renderStackName"),
         "RenderFps": ctx("renderFps"),
         "RenderWidth": ctx("renderWidth"),
