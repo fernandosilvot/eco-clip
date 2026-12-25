@@ -3,6 +3,21 @@
 Punto de entrada único del equipo: dónde ver cada cosa, cómo estamos y qué falta para cumplir las reglas del concurso.
 Actualizado el **25-12-2026**. Quien cambie algo de lo que aparece acá, actualiza este archivo en el mismo commit.
 
+
+## Versión del 25-12-2026 en producción
+
+Deploy `7f74i4w3vl` en https://eco-clip.amplify.app (PR #18, `dev` → `main`). Puerta: premortem aprobado (`docs/premortem/premortem-transcript-20261225-produccion.md`).
+
+| Qué | Dónde | Prueba |
+| --- | --- | --- |
+| Probar sin clave con tus slides o tu PDF | `/probar` | E2E en producción 19/19 |
+| Home con historia, antes → después y arquitectura | `/` | Contiene los links y Open Graph; un bot de IA la lee (200) |
+| Carga del equipo con clave | `/nueva` → `/estado/<id>` | E2E 18/18: S3 firmado, CORS, manifiesto, idempotencia |
+| Mini-sitio de charlas nuevas desde S3 | `/t/<id>` | Una charla subida a `talks/` se muestra; inexistente → 404 |
+| Vigilancia | GitHub Actions cada 6 h hasta el 1-03 | Incluye `/probar` |
+
+**Falta para ganar (premortem):** pipeline de punta a punta con una charla real en `DONE` antes del 3-01, video y artículo, que la innovación la desplieguen y cuenten los inscritos, una prueba a ciegas con IA sobre la URL, y el Budget.
+
 ## 1. Dónde ver cada cosa
 
 | Qué | Dónde |

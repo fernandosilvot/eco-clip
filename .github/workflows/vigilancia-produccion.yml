@@ -26,7 +26,7 @@ jobs:
         run: |
           if [[ "$(date -u +%F)" > "$HASTA" ]]; then echo "Vigilancia terminada ($HASTA)"; echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           fallos=""
-          for p in / /t/charla-agentcore /costs /health /api/health; do
+          for p in / /probar /t/charla-agentcore /costs /health /api/health; do
             code=""
             for intento in 1 2 3; do
               code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$URL$p" || echo 000)
