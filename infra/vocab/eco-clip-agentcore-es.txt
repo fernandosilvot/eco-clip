@@ -1,0 +1,21 @@
+# Vocabulario de Transcribe "eco-clip-agentcore-es" (es-US). Una frase por línea.
+# Frases de varias palabras con guiones (Agent-Core). Sin dígitos.
+# Base inicial: reemplazar por el contenido de s3://eco-clip-media-<cuenta>/vocab/agentcore-es.txt
+# si se quiere el mismo vocabulario que en la cuenta del equipo.
+AgentCore
+Bedrock
+Amplify
+Lambda
+API
+APIs
+MCP
+OpenAPI
+Gateway
+Runtime
+Converse
+Nova
+Ergo
+Claude
+endpoint
+prompt
+token
