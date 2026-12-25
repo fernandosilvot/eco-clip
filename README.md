@@ -6,6 +6,8 @@ Eco-clip convierte las slides y el audio (o un video largo) en clips verticales 
 
 Proyecto para el AWS Amplify Competition · categoría **#personal-expression** · licencia MIT.
 
+Equipo inscrito: Fernando (Chile) y Carli (Bolivia). Matías colabora sin participar del concurso. Detalle en [`docs/equipo.md`](docs/equipo.md).
+
 ## Qué lo hace distinto
 
 - **Slide-sync:** cada bullet aparece en el frame exacto en que se pronuncia. El modelo propone el mapa slide-palabra y el código lo valida; si falla, se reparte por tiempo.
@@ -14,7 +16,7 @@ Proyecto para el AWS Amplify Competition · categoría **#personal-expression** 
 
 ## Demo
 
-En vivo: https://preview-p5ay--eco-clip.amplify.app (entorno `preview` de Amplify Gen 3, us-east-1).
+En vivo (rama `dev`): https://pr-12-mb3t--eco-clip.amplify.app (Amplify Gen 3, us-east-1). Estado del proyecto, enlaces y checklist del concurso: [`docs/tablero.md`](docs/tablero.md).
 
 
 - Página principal: vista previa en el navegador de la charla semilla, sin login.
@@ -51,7 +53,7 @@ Los precios de Claude son la tarifa de Anthropic; el de Ergo sale de la AWS Pric
 
 ## Costo por charla
 
-Una charla de 45 minutos (8 clips, reel, carrusel y mini-sitio) cuesta unos **0,96 USD** con Sonnet 5.5 + Haiku 5.5, **0,84 USD** solo con Ergo o **0,77 USD** solo con Nova 2 Lite: Transcribe 0,27, render 0,40, S3 0,02 y el resto Bedrock. 50 charlas al mes suman unos 48 USD. Detalle en `/costs`. La cuenta tiene un AWS Budget de 10 USD con alerta.
+Una charla de 45 minutos (8 clips, reel, carrusel y mini-sitio) cuesta unos **0,72 USD** con Sonnet 5.5 + Haiku 5.5, **0,61 USD** solo con Ergo o **0,53 USD** solo con Nova 2 Lite: Transcribe 0,27, render 0,16 (8 clips medidos en Lambda + reel estimado), S3 0,02 y el resto Bedrock. 50 charlas al mes suman unos 36 USD. Detalle en `/costs`. El AWS Budget de 10 USD con alerta lo crea el CDK de `infra/` (pendiente de desplegar).
 
 ## Reproducir
 

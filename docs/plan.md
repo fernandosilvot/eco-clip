@@ -28,7 +28,7 @@ Un criterio sin prueba ejecutada queda como PENDIENTE, aunque el código exista.
 | Integraciones S3 y Bedrock en `preview` | Matías | `integration list` muestra las dos; `/api/health?deep=1` → `ok` con Nova 2 Lite | PENDIENTE (cambio de IAM: aprobación) |
 | Budget de 10 USD | Matías | `aws budgets describe-budgets` lo lista con alerta por email | PENDIENTE |
 | Material de prueba | Matías (compromiso expresado) | Dos grabaciones y el PDF en `raw/<talkId>/`; cada archivo registrado con su escenario en `docs/material-prueba.md` | PENDIENTE |
-| HyperFrames en Lambda | Carli | Render del ejemplo oficial en Lambda con su tiempo y costo medidos | PENDIENTE |
+| HyperFrames en Lambda | Carli | Render del ejemplo oficial en Lambda con su tiempo y costo medidos | HECHO el 21-12 en la cuenta de Carli (x86, 2 GB): clip de 39 s en 39 s por 0,004 USD; 8 clips en 86 s sin video y 321 s con video. Pendiente arm64 y más memoria: `docs/medicion-render.md` |
 | Acceso a Claude o GPT | Matías | `npm run day1` responde OK, o queda la decisión escrita de seguir con Nova/Ergo | PENDIENTE |
 
 ### S1 (17 al 23-12)

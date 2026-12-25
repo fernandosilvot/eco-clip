@@ -1,7 +1,7 @@
 import { MODELS, costUSD } from "./models";
 
 // Supuesto: charla de 45 min, PDF de 25 slides, 8 clips de 30 s, reel de 60 s,
-// carrusel de 10 slides y mini-sitio. Precios consultados el 14-12-2026.
+// carrusel de 10 slides y mini-sitio. Precios consultados el 14-12-2026; render de clips medido el 21-12-2026.
 export const ASSUMPTIONS = {
   minutes: 45,
   script: { input: 70_000, output: 12_000 }, // guion + slide-sync (output incluye razonamiento)
@@ -11,7 +11,9 @@ export const ASSUMPTIONS = {
 const FIXED = [
   { item: "Amplify Basic (hosting, Postgres, auth)", usd: 0, note: "Plan gratuito" },
   { item: "Amazon Transcribe batch", usd: ASSUMPTIONS.minutes * 0.006, note: "45 min × 0,006 USD" },
-  { item: "HyperFrames en Lambda", usd: 0.4, note: "8 clips × ~0,04 + reel de 1.800 frames × ~0,08" },
+  // 8 clips medidos por Carli el 21-12 (Lambda x86, 2 GB, con video fuente y audio): docs/medicion-render.md.
+  // El reel sigue siendo estimación: no se midió.
+  { item: "HyperFrames en Lambda", usd: 0.083 + 0.08, note: "8 clips con video: 0,083 medido (x86, 2 GB) + reel de 1.800 frames ~0,08 estimado" },
   { item: "Step Functions standard", usd: 0.001, note: "~40 transiciones" },
   { item: "S3", usd: 0.02, note: "~600 MB más requests" },
 ];
