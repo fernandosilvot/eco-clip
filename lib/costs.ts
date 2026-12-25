@@ -9,7 +9,7 @@ export const ASSUMPTIONS = {
 };
 
 const FIXED = [
-  { item: "Amplify Basic (hosting, Postgres, auth)", usd: 0, note: "Plan gratuito" },
+  { item: "Amplify Gen 3, plan Basic (hosting y funciones de servidor)", usd: 0, note: "Plan gratuito" },
   { item: "Amazon Transcribe batch", usd: ASSUMPTIONS.minutes * 0.006, note: "45 min × 0,006 USD" },
   // 8 clips medidos por Carli el 21-12 (Lambda x86, 2 GB, con video fuente y audio): docs/medicion-render.md.
   // El reel sigue siendo estimación: no se midió.

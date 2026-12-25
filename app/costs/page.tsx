@@ -8,8 +8,8 @@ export default function Costs() {
       <h1>Costo de operación</h1>
       <p>
         Por charla de 45 minutos con 8 clips verticales, un reel, un carrusel y un mini-sitio. Región us-east-1,
-        precios consultados el 14 de diciembre de 2026. Un mes sin uso cuesta menos de 1 USD (solo S3). La cuenta
-        tiene un AWS Budget de 10 USD con alerta.
+        precios consultados el 14 de diciembre de 2026. Un mes sin uso cuesta menos de 1 USD (solo S3). Un AWS Budget
+        de 10 USD con alerta está pendiente de crear.
       </p>
       {SCENARIOS.map((sc) => {
         const { rows, total, known } = scenario(sc.script, sc.cheap);

@@ -61,6 +61,18 @@ Si el manifiesto no cumple, la state machine termina en `ManifiestoInvalido` sin
 `scenario`: `"separado"` (presentador y slides en archivos distintos) o `"slides-visibles"` (el presentador aparece con las slides detrás).
 Mientras no se acuerde, `audioKey` sigue siendo obligatorio y alcanza para el pipeline actual.
 
+**Campos PROPUESTOS que ya escribe la pantalla de carga** (`/nueva`, validados por `validateManifest` en `lib/manifest.ts`). El pipeline actual los ignora:
+
+```json
+{
+  "slidesPdfKey": "raw/<talkId>/slides.pdf",
+  "speakers": [{ "name": "Ana", "handle": "@ana", "imageKey": "raw/<talkId>/ana.png" }],
+  "outro": { "text": "Sígueme para la próxima", "seconds": 4 }
+}
+```
+
+Reglas: hasta 3 `speakers` con `name` no vacío (`speaker` = sus nombres unidos), fotos PNG/JPG/WebP en `raw/<talkId>/`, `outro.seconds` entre 0 (excluido) y 30. Los ids de la carga son `s1`, `s1b1`, `s1b2`… El manifiesto se escribe con `If-None-Match: *`: un segundo envío no vuelve a iniciar el pipeline.
+
 ## 3. Estado del trabajo (VIGENTE)
 
 `talks/<talkId>.status.json`:
