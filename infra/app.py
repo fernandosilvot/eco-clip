@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """App CDK de Eco-clip: dos stacks, datos (EcoClipStorage) y pipeline (EcoClipPipeline).
 
-Cuenta y región salen del perfil de AWS con el que se corre `cdk` (ver Makefile).
+Cuenta y región salen del perfil de AWS con el que se corre `cdk` (ver cdk.mjs).
 Parámetros por contexto (`-c clave=valor` o cdk.json): ver infra/README.md.
 """
 import json
@@ -22,6 +22,9 @@ def ctx(key: str, default=None):
     # Desde la línea de comandos todo llega como texto.
     if isinstance(value, str) and value.strip()[:1] in ("[", "{"):
         return json.loads(value)
+    # Listas también separadas por comas: Windows PowerShell 5.1 se come las comillas de un JSON.
+    if isinstance(value, str) and isinstance(default, list):
+        return [item.strip() for item in value.split(",") if item.strip()]
     if isinstance(value, str) and value.lower() in ("true", "false"):
         return value.lower() == "true"
     return value

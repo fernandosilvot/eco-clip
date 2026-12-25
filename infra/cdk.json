@@ -1,5 +1,5 @@
 {
-  "app": ".venv/bin/python app.py",
+  "app": "node cdk.mjs app",
   "watch": { "include": ["app.py", "eco_clip_infra/**"] },
   "context": {
     "region": "us-east-1",

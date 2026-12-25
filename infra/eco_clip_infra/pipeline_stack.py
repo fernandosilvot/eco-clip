@@ -69,7 +69,7 @@ class PipelineStack(Stack):
 
         if not (SLIDESYNC_DIST / "index.mjs").exists():
             raise SystemExit(
-                f"Falta {SLIDESYNC_DIST}/index.mjs: correr `make build` (npm run build:pipeline) antes de synth."
+                f"Falta {SLIDESYNC_DIST}/index.mjs: correr `npm run build:pipeline` en la raíz del repo antes de synth."
             )
 
         template = cfn_inc.CfnInclude(
