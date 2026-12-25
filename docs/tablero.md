@@ -7,9 +7,9 @@ Actualizado el **25-12-2026**. Quien cambie algo de lo que aparece acá, actuali
 
 | Qué | Dónde |
 | --- | --- |
-| Rama `dev` funcionando (todo lo integrado) | https://pr-12-mb3t--eco-clip.amplify.app (PR fijo #12, `dev` → `main`) |
+| Rama `dev` funcionando (todo lo integrado) | La URL del PR fijo `dev` → `main` (se reabre con cada versión) |
 | Cada PR | La URL del check verde "Amplify Gen 3: eco-clip (preview)" en el PR |
-| Producción (`main`) | Todavía sin desplegar. La URL sale del primer merge a `main` |
+| **Producción (`main`)** | **https://eco-clip.amplify.app** (desde el 25-12). Vigilada cada 6 h por GitHub Actions hasta el 1-03 |
 | Demo estática anterior | https://preview-p5ay--eco-clip.amplify.app (deploy manual del 17-12; ya no cambia sola) |
 | Estado del servicio | `/health` y `/api/health` en cualquiera de las URLs |
 | Costos estimados por charla | `/costs` en cualquiera de las URLs |
@@ -56,7 +56,7 @@ Documentos del repo:
 | #14 | Matías | Imágenes de las diapositivas desde el PDF (borrador) | Sobre #13 |
 | #10 | Fernando | La web reproduce clips desde `fileKey` | Listo para revisar |
 | #2 | Carli | Modelos Ergo y Nova 2 Lite | Conflicto en `docs/decisiones.md` |
-| #12 | — | `dev` → `main` | Fijo. Fusionarlo es pasar a producción |
+| `dev` → `main` | — | PR fijo de versión | Fusionarlo es pasar a producción. El #12 se fusionó el 25-12 (primer deploy) |
 
 Orden: **#4 → #9 → #13 → #14**, en paralelo #10 y #2. Todo hacia `dev`.
 
@@ -70,7 +70,7 @@ Fuente: bases oficiales (pestaña Reglas, actualizadas el 9-12-2026), leídas el
 | --- | --- | --- |
 | Prueba de que la skill de Amplify se instaló en el Agent Toolkit **y se usó para construir la app** | 🟡 Parcial | El `create` se hizo sin la skill. Seguir haciendo con ella todos los deploys e integraciones y anotarlos en `docs/agent-toolkit-proof.md`, con capturas |
 | App en AWS Amplify, **en la capa gratuita** | ✅ | Plan Basic. No subir de plan (por eso hay solo 2 entornos) |
-| App viva en una URL pública **durante todo el juicio** | 🔴 | Producción nunca se desplegó. Desplegarla antes del 13-01 y mantenerla viva hasta el anuncio (semana del 22-02) |
+| App viva en una URL pública **durante todo el juicio** | 🟢 | https://eco-clip.amplify.app desde el 25-12. Vigilancia cada 6 h (`.github/workflows/vigilancia-produccion.yml`) que abre un issue si se cae, hasta el 1-03 |
 | Repo con el código y un README que permita correrlo | 🟡 | El README dice que hay un Budget de 10 USD (no existe) y que la app vive hasta el 12-02. Corregir al final |
 | Video de menos de 3 minutos mostrando la app | 🔴 | S4 (7 al 11-01) |
 | Artículo de 500+ palabras: qué es, por qué importa, momento "ajá", un consejo, qué aprendimos y **cuánto cuesta correrla** | 🔴 | S4. El costo sale de `/costs` y `docs/medicion-render.md` |

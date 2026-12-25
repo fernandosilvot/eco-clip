@@ -1,0 +1,52 @@
+# Vigila que producción siga viva durante el juicio de Amplify Your Ideas.
+# Las bases exigen que la app esté "live and publicly reachable" al evaluarla (ship gate,
+# aprobado o reprobado). El juicio va del 16-01 al 12-02 y el anuncio es la semana del 22-02.
+# Si algo falla, abre (o comenta) un issue "Producción caída" para que llegue la notificación.
+name: Vigilancia de producción
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # cada 6 horas
+  workflow_dispatch: {}
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      URL: https://eco-clip.amplify.app
+      HASTA: "2027-03-01"
+    steps:
+      - name: Revisar las páginas que ve el jurado
+        id: check
+        run: |
+          if [[ "$(date -u +%F)" > "$HASTA" ]]; then echo "Vigilancia terminada ($HASTA)"; echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          fallos=""
+          for p in / /t/charla-agentcore /costs /health /api/health; do
+            code=""
+            for intento in 1 2 3; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$URL$p" || echo 000)
+              [[ "$code" == "200" ]] && break
+              sleep 20
+            done
+            echo "$p -> $code"
+            [[ "$code" == "200" ]] || fallos="$fallos $p($code)"
+          done
+          estado=$(curl -s --max-time 20 "$URL/api/health" | grep -o '"status":"[a-z]*"' || true)
+          echo "health: $estado"
+          [[ "$estado" == '"status":"ok"' ]] || fallos="$fallos /api/health($estado)"
+          if [[ -n "$fallos" ]]; then echo "ok=false" >> "$GITHUB_OUTPUT"; echo "fallos=$fallos" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Avisar con un issue
+        if: steps.check.outputs.ok == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FALLOS: ${{ steps.check.outputs.fallos }}
+        run: |
+          cuerpo="Falló la vigilancia de $URL: $FALLOS (run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Revisar con \`aws amplifygen3 deployment list -e production\` y \`aws amplifygen3 logs get -e production\`."
+          n=$(gh issue list --repo "${{ github.repository }}" --state open --search "Producción caída in:title" --json number --jq '.[0].number')
+          if [[ -n "$n" ]]; then gh issue comment "$n" --repo "${{ github.repository }}" --body "$cuerpo"; else gh issue create --repo "${{ github.repository }}" --title "Producción caída" --body "$cuerpo"; fi
+          exit 1

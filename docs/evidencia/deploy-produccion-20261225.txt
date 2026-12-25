@@ -1,0 +1,54 @@
+# Primer deploy de producción con la skill aws-amplify cargada (Claude Code), 25-12-2026
+
+$ aws agent-toolkit list-installed-skills
+{
+    "skills": [
+        {
+            "agent": "Claude Code",
+            "name": "aws-amplify",
+            "path": "~/.claude/skills/aws-amplify/SKILL.md"
+        }
+    ]
+}
+
+
+$ aws amplifygen3 app list
+NAME      UPDATED AT
+eco-clip  2026-12-25 10:22 -03
+
+$ aws amplifygen3 env get --env production
+Environment: production
+App:         eco-clip
+URL:         -
+
+Active deployment:
+  ID:        -
+  Status:    -
+
+Settings:
+  Rollout:           Instant
+  Auto-promote:      Enabled
+  Permissions:       Scoped
+  Git branches:      main
+  Deploy on push:    Enabled
+  Deploy on PR:      Disabled
+  Deploy on fork PR: Disabled
+
+$ gh pr merge 12 --merge   # dev -> main: production despliega desde main
+
+$ aws amplifygen3 deployment list -e production
+DEPLOYMENT ID        ENVIRONMENT  STATUS     CREATED AT            URL
+ywjisg58wg (ACTIVE)  production   SUCCEEDED  2026-12-25 10:38 -03  https://ywjisg58wg--eco-clip.amplify.app
+
+$ aws amplifygen3 env list
+NAME        TYPE        URL                                         FIREWALL LOGS
+preview     PREVIEW     https://preview-p5ay--eco-clip.amplify.app  -
+production  PRODUCTION  https://eco-clip.amplify.app                -
+
+# Verificación (curl) a https://eco-clip.amplify.app
+/                      200
+/t/charla-agentcore    200
+/costs                 200
+/health                200
+/api/health            200
+/api/health?deep=1 sin clave -> 403

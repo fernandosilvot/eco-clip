@@ -41,6 +41,9 @@ El agente cargó la skill con `Skill(aws-amplify)` antes de tocar nada y siguió
 | 17-12-2026 | Integración Bedrock (sin `--arn`: todos los modelos, mientras se decide el default) | `aws amplifygen3 integration connect bedrock --name writer -e preview` | — |
 | 17-12-2026 | Variables de modelo | `aws amplifygen3 var set BEDROCK_MODEL_ID_{SCRIPT,SLIDESYNC,CHEAP} us.amazon.nova-2-lite-v1:0 -e preview` | — |
 | 17-12-2026 | Deploy a preview | `aws amplifygen3 deploy -e preview --app eco-clip` → deploy `myglfj1frm`, 23 s | `906129b` |
+| 25-12-2026 | Conectar el repo de GitHub (producción sigue a `main`, preview despliega cada PR) | `aws amplifygen3 app edit --git https://github.com/fernandosilvot/eco-clip --git-branch main` y `aws amplifygen3 env edit --env preview --deploy-on-pull-request enable --deploy-on-push disable --auto-promote disable` | — |
+| 25-12-2026 | Integraciones S3 y Bedrock, variables y secreto en producción | `aws amplifygen3 integration connect s3 ... -e production`, `integration connect bedrock --name writer -e production`, `var set ... -e production` | — |
+| 25-12-2026 | **Primer deploy de producción** (merge de `dev` a `main`) | Deploy `ywjisg58wg`, https://eco-clip.amplify.app. Evidencia: [`docs/evidencia/deploy-produccion-20261225.txt`](evidencia/deploy-produccion-20261225.txt) | `a26eaea` |
 
 ## Uso en la cuenta del equipo (17-12-2026)
 

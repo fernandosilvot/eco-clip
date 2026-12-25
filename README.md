@@ -16,7 +16,7 @@ Equipo inscrito: Fernando (Chile) y Carli (Bolivia). Matías colabora sin partic
 
 ## Demo
 
-En vivo (rama `dev`): https://pr-12-mb3t--eco-clip.amplify.app (Amplify Gen 3, us-east-1). Estado del proyecto, enlaces y checklist del concurso: [`docs/tablero.md`](docs/tablero.md).
+**En vivo: https://eco-clip.amplify.app** (producción, Amplify Gen 3, us-east-1). Estado del proyecto, enlaces y checklist del concurso: [`docs/tablero.md`](docs/tablero.md).
 
 
 - Página principal: vista previa en el navegador de la charla semilla, sin login.
