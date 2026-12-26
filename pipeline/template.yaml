@@ -10,7 +10,7 @@ Parameters:
     Description: Bucket privado de medios (eco-clip-media-<cuenta>)
   ModelId:
     Type: String
-    Default: us.amazon.nova-2-lite-v1:0
+    Default: us.amazon.ergo-1.0
     Description: Perfil de inferencia us. para el slide-sync (provisorio hasta la comparación de S1)
 
 Resources:
@@ -65,7 +65,7 @@ Resources:
       Handler: index.handler
       Code: dist/slidesync
       MemorySize: 512
-      Timeout: 120
+      Timeout: 300
       Role: !GetAtt SlideSyncRole.Arn
       Environment:
         Variables:

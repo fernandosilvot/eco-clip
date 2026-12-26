@@ -13,6 +13,11 @@
 5. **Cuenta AWS del proyecto: A, la de Fernando (730335553338).** Ya tiene la app `eco-clip`, la URL de `preview`, el bucket `eco-clip-media-730335553338` y el vocabulario de Transcribe, y ahí funcionan Ergo y Nova 2 Lite. La cuenta de Carli (447924811196) queda solo para experimentos.
    Consecuencias: esa cuenta paga los costos y tiene que mantener la URL viva del 16-01 al 12-02. Las integraciones y los deploys se corren con la skill `aws-amplify` cargada (`docs/agent-toolkit-proof.md`). Para que Matías y Carli ejecuten comandos hace falta darles acceso con permisos acotados: es un cambio de IAM, pendiente de acordar.
 
+## 15 de diciembre de 2026 (Carli, pruebas del 14-12 en la cuenta 447924811196)
+
+6. **Modelos por defecto:** Ergo 1.0 para slide-sync; Nova 2 Lite para guion y tareas baratas. Claude (Sonnet y Haiku 5.5) y GPT-5.5 quedan fuera por defecto: Bedrock responde `AccessDeniedException: not available for this account` en las dos cuentas, incluso después de aceptar el acuerdo de Marketplace de Haiku (solo cobro por uso). Medición en `docs/mediciones-modelos.md`.
+7. **Reparto del guion Ergo/Nova sujeto a un voto a ciegas** del equipo: solo se midió JSON válido y citas literales, no la calidad de los momentos elegidos.
+
 ## Pendientes de decidir
 
 - Nombre final: en votación (Eco, Eco-clip, Bis, Encore, Slidesync). El repo usa `eco-clip` como nombre de trabajo.

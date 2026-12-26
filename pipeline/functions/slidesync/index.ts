@@ -5,9 +5,10 @@
 import { S3Client, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
 import { buildTalk, TALK_ID, type Manifest, type ModelReply } from "../../src/talk-builder.ts";
+import { inferenceConfigFor } from "../../../lib/models.ts";
 
 const REGION = "us-east-1";
-const MODEL_ID = process.env.MODEL_ID ?? "us.amazon.nova-2-lite-v1:0";
+const MODEL_ID = process.env.MODEL_ID ?? "us.amazon.ergo-1.0";
 const s3 = new S3Client({ region: REGION });
 const bedrock = new BedrockRuntimeClient({ region: REGION, maxAttempts: 8, retryMode: "adaptive" });
 
@@ -34,12 +35,15 @@ async function propose(prompt: string): Promise<ModelReply> {
     new ConverseCommand({
       modelId: MODEL_ID,
       messages: [{ role: "user", content: [{ text: prompt }] }],
-      // Margen amplio: los modelos que razonan gastan tokens antes del texto.
-      inferenceConfig: { maxTokens: 8000, temperature: 0 },
+      // Margen amplio: los modelos que razonan gastan tokens antes del texto. Ergo y los demás
+      // modelos que razonan rechazan `temperature`: inferenceConfigFor solo la envía cuando se puede.
+      inferenceConfig: inferenceConfigFor(MODEL_ID, 8000),
     }),
   );
   // Solo los bloques de texto: los de razonamiento no van en content[0] de la respuesta.
   const text = (res.output?.message?.content ?? []).map((b) => ("text" in b && b.text ? b.text : "")).join("");
+  // Si el razonamiento se comió todo el presupuesto, que el motivo quede en meta.slidesync.validationErrors.
+  if (!text && res.stopReason === "max_tokens") throw new Error(`max_tokens sin texto (${res.usage?.outputTokens} tokens de salida)`);
   return {
     text,
     latencyMs: Date.now() - t0,

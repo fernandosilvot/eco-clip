@@ -34,17 +34,74 @@ test("una propuesta válida se respeta", () => {
   assert.equal(cues[1].source, "model");
 });
 
-test("índices fuera de rango o no monótonos activan el fallback", () => {
+test("validate() sigue rechazando índices no monótonos o fuera de rango", () => {
   const w = wordsFromTranscribe(items);
   assert.ok(validate(bullets, [
     { slideId: "s1", bulletId: "b1", wordIndexStart: 3, wordIndexEnd: 3 },
     { slideId: "s1", bulletId: "b2", wordIndexStart: 1, wordIndexEnd: 1 },
   ], w.length).some((e) => e.includes("monótono")));
-  const { cues } = resolveCues(bullets, w, [
+  assert.ok(validate(bullets, [
     { slideId: "s1", bulletId: "b1", wordIndexStart: 0, wordIndexEnd: 0 },
     { slideId: "s1", bulletId: "b2", wordIndexStart: 99, wordIndexEnd: 99 },
-  ]);
+  ], w.length).some((e) => e.includes("fuera de rango")));
+});
+
+// 20 palabras, una por segundo, para probar la reparación bullet por bullet.
+const long = Array.from({ length: 20 }, (_, i) => ({ text: `p${i}`, start: i, end: i + 0.5 }));
+const five: Bullet[] = ["a", "b", "c", "d", "e"].map((id) => ({ slideId: "s1", bulletId: id, text: id }));
+const prop = (...starts: Array<number | undefined>) =>
+  five.flatMap((b, i) =>
+    starts[i] === undefined ? [] : [{ slideId: b.slideId, bulletId: b.bulletId, wordIndexStart: starts[i]!, wordIndexEnd: starts[i]! + 1 }],
+  );
+
+test("un índice fuera de rango solo repara ese bullet y respeta los demás", () => {
+  const { cues, errors } = resolveCues(five, long, prop(1, 5, 99, 12, 16));
+  assert.deepEqual(cues.map((c) => c.source), ["model", "model", "fallback", "model", "model"]);
+  assert.equal(cues[0].wordIndex, 1);
+  assert.equal(cues[3].wordIndex, 12);
+  // El reparado cae entre sus vecinos: entre 5 y 12.
+  assert.ok(cues[2].wordIndex >= 5 && cues[2].wordIndex <= 12);
+  assert.ok(errors.some((e) => e.includes("s1/c")));
+});
+
+test("un solo bullet descolocado no tira abajo a los que le siguen", () => {
+  // El bullet "b" se pasó al final (18) y rompe el orden; a, c, d y e están bien.
+  const { cues, errors } = resolveCues(five, long, prop(2, 18, 6, 9, 13));
+  assert.deepEqual(cues.map((c) => c.source), ["model", "fallback", "model", "model", "model"]);
+  assert.ok(cues[1].wordIndex >= 2 && cues[1].wordIndex <= 6);
+  assert.ok(errors.some((e) => e.includes("fuera de orden")));
+});
+
+test("un bullet que falta se reparte y la propuesta con ids en otro orden se acepta", () => {
+  const faltante = resolveCues(five, long, prop(0, 4, undefined, 10, 15));
+  assert.deepEqual(faltante.cues.map((c) => c.source), ["model", "model", "fallback", "model", "model"]);
+  assert.ok(faltante.errors.some((e) => e.includes("falta el bullet s1/c")));
+  const desordenada = resolveCues(five, long, prop(0, 4, 8, 10, 15).reverse());
+  assert.ok(desordenada.cues.every((c) => c.source === "model"));
+  assert.deepEqual(desordenada.cues.map((c) => c.wordIndex), [0, 4, 8, 10, 15]);
+});
+
+test("los bullets reparados antes del primero y después del último quedan en orden", () => {
+  const { cues } = resolveCues(five, long, prop(99, 99, 8, 99, 99));
+  assert.deepEqual(cues.map((c) => c.source), ["fallback", "fallback", "model", "fallback", "fallback"]);
+  const idx = cues.map((c) => c.wordIndex);
+  assert.deepEqual([...idx].sort((x, y) => x - y), idx);
+  assert.ok(idx.every((i) => i >= 0 && i < long.length));
+});
+
+test("si ningún bullet es válido, todo cae al reparto uniforme", () => {
+  const { cues } = resolveCues(five, long, prop(99, 98, 97, 96, 95));
   assert.ok(cues.every((c) => c.source === "fallback"));
+  assert.deepEqual(cues.map((c) => c.wordIndex), [0, 4, 8, 12, 16]);
+});
+
+test("ids inventados se ignoran y se anotan", () => {
+  const { cues, errors } = resolveCues(five, long, [
+    ...prop(0, 3, 6, 9, 12),
+    { slideId: "s9", bulletId: "zz", wordIndexStart: 1, wordIndexEnd: 2 },
+  ]);
+  assert.ok(cues.every((c) => c.source === "model"));
+  assert.ok(errors.some((e) => e.includes("s9/zz")));
 });
 
 test("sin propuesta, se reparte por tiempo", () => {

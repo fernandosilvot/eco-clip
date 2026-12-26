@@ -32,8 +32,8 @@ export function scenario(scriptModel: string, cheapModel: string) {
 }
 
 export const SCENARIOS = [
-  { name: "Claude: Sonnet 5.5 + Haiku 5.5", script: "us.anthropic.claude-sonnet-5-5", cheap: "us.anthropic.claude-haiku-5-5" },
-  { name: "Solo Amazon: Nova 2 Lite", script: "us.amazon.nova-2-lite-v1:0", cheap: "us.amazon.nova-2-lite-v1:0" },
+  { name: "Por defecto: Nova 2 Lite (guion y tareas baratas)", script: "us.amazon.nova-2-lite-v1:0", cheap: "us.amazon.nova-2-lite-v1:0" },
   { name: "Solo Amazon: Ergo 1.0", script: "us.amazon.ergo-1.0", cheap: "us.amazon.ergo-1.0" },
-  { name: "Mixto: Ergo 1.0 + Haiku 5.5", script: "us.amazon.ergo-1.0", cheap: "us.anthropic.claude-haiku-5-5" },
+  { name: "Claude: Sonnet 5.5 + Haiku 5.5 (bloqueado en la cuenta)", script: "us.anthropic.claude-sonnet-5-5", cheap: "us.anthropic.claude-haiku-5-5" },
+  { name: "Mixto: Ergo 1.0 + Haiku 5.5 (Haiku bloqueado en la cuenta)", script: "us.amazon.ergo-1.0", cheap: "us.anthropic.claude-haiku-5-5" },
 ];

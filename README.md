@@ -74,7 +74,7 @@ Evidencia de cada fila en [`docs/estado-actual.md`](docs/estado-actual.md) y [`d
 
 ### Modelos
 
-Las variables `BEDROCK_MODEL_ID_SCRIPT`, `BEDROCK_MODEL_ID_SLIDESYNC` y `BEDROCK_MODEL_ID_CHEAP` eligen el modelo de cada tarea (fallback: `BEDROCK_MODEL_ID`). En Amplify están en **`us.amazon.nova-2-lite-v1:0`**, que generó el slide-sync de la demo. Si no hay ninguna variable, el código cae en Claude Sonnet 5.5 / Haiku 5.5 (`lib/models.ts`), que en nuestra cuenta todavía no tienen acceso (son de Marketplace). Ergo 1.0 también responde, pero solo lee texto.
+Las variables `BEDROCK_MODEL_ID_SCRIPT`, `BEDROCK_MODEL_ID_SLIDESYNC` y `BEDROCK_MODEL_ID_CHEAP` eligen el modelo de cada tarea (fallback: `BEDROCK_MODEL_ID`). En Amplify están en **`us.amazon.nova-2-lite-v1:0`**, que generó el slide-sync de la demo. Si no hay ninguna variable, el código usa los valores por defecto de `lib/models.ts`: Nova 2 Lite para guion y tareas baratas y Ergo 1.0 para slide-sync (Ergo solo lee texto). Claude Sonnet 5.5 / Haiku 5.5 y GPT-5.5 siguen sin acceso en nuestra cuenta (son de Marketplace). Detalle de la medición en [`docs/mediciones-modelos.md`](docs/mediciones-modelos.md).
 
 ## Costos
 
@@ -128,7 +128,7 @@ aws amplifygen3 integration connect bedrock --name writer -e preview
 
 # Modelo por tarea
 aws amplifygen3 var set BEDROCK_MODEL_ID_SCRIPT us.amazon.nova-2-lite-v1:0 -e preview
-aws amplifygen3 var set BEDROCK_MODEL_ID_SLIDESYNC us.amazon.nova-2-lite-v1:0 -e preview
+aws amplifygen3 var set BEDROCK_MODEL_ID_SLIDESYNC us.amazon.ergo-1.0 -e preview
 aws amplifygen3 var set BEDROCK_MODEL_ID_CHEAP us.amazon.nova-2-lite-v1:0 -e preview
 
 # Secretos: siempre con --secret, nunca en .env commiteado ni en NEXT_PUBLIC_

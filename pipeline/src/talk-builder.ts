@@ -168,7 +168,8 @@ export async function buildTalk(
         inputTokens: reply.inputTokens,
         outputTokens: reply.outputTokens,
         validationErrors: modelError ? [modelError, ...errors] : errors,
-        source: errors.length ? "fallback" : "model",
+        // "model" si al menos un cue lo ubicó el modelo; los reparados quedan marcados en cada cue y en validationErrors.
+        source: cues.some((c) => c.source === "model") ? "model" : "fallback",
       },
       builtAt: new Date().toISOString(),
     },

@@ -68,10 +68,13 @@ export const MODELS: Record<string, ModelInfo> = {
   },
 };
 
+// Decisión del 14-12-2026 (docs/decisiones.md): Ergo para el mapa slide-palabra y Nova 2 Lite para
+// el resto. Los modelos de Claude y GPT quedan fuera por defecto porque la cuenta los rechaza
+// (AccessDeniedException "not available for this account", incluso con el acuerdo de Marketplace aceptado).
 const DEFAULTS: Record<Task, string> = {
-  script: "us.anthropic.claude-sonnet-5-5",
-  slidesync: "us.anthropic.claude-sonnet-5-5",
-  cheap: "us.anthropic.claude-haiku-5-5",
+  script: "us.amazon.nova-2-lite-v1:0",
+  slidesync: "us.amazon.ergo-1.0",
+  cheap: "us.amazon.nova-2-lite-v1:0",
 };
 
 const ENV_KEY: Record<Task, string> = {
@@ -83,6 +86,22 @@ const ENV_KEY: Record<Task, string> = {
 /** Modelo para una tarea: variable propia > BEDROCK_MODEL_ID > default. */
 export function modelFor(task: Task, env: Record<string, string | undefined> = process.env): string {
   return env[ENV_KEY[task]] || env.BEDROCK_MODEL_ID || DEFAULTS[task];
+}
+
+/** Techo de salida para modelos que razonan. Solo se cobra lo que se usa; Ergo acepta hasta 128.000 (probado el 14-12-2026). */
+export const REASONING_MAX_TOKENS = 64_000;
+
+/**
+ * Config de inferencia para Converse.
+ * - Los modelos que razonan (Ergo, Claude 5.5, GPT-5.5) rechazan `temperature` con ValidationException
+ *   ("This model doesn't support the temperature field"): solo se envía a los que no razonan.
+ * - Esos mismos gastan tokens de razonamiento antes del texto (Ergo usó 13.000 de salida en el slide-sync de una
+ *   charla de 18 min; con 8.000 se quedó sin texto): se les da un techo alto.
+ */
+export function inferenceConfigFor(modelId: string, maxTokens: number): { maxTokens: number; temperature?: number } {
+  return MODELS[modelId]?.reasoning === false
+    ? { maxTokens, temperature: 0 }
+    : { maxTokens: Math.max(maxTokens, REASONING_MAX_TOKENS) };
 }
 
 export function costUSD(modelId: string, inputTokens: number, outputTokens: number): number | null {
