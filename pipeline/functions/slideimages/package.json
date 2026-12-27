@@ -1,0 +1,11 @@
+{
+  "name": "eco-clip-slideimages",
+  "private": true,
+  "description": "Dependencias de la Lambda que pasa el PDF a imágenes. Van aparte para no sumarlas al build de la web.",
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.900.0",
+    "@hyzyla/pdfium": "3.0.1",
+    "pngjs": "7.0.0"
+  }
+}

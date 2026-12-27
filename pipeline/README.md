@@ -3,11 +3,13 @@
 ```
 s3://eco-clip-media-<cuenta>/
   raw/<talkId>/audio.m4a            ← el audio (o video) de la charla
+  raw/<talkId>/slides.pdf           ← opcional: la presentación (slidesPdfKey)
   jobs/<talkId>/manifest.json       ← al subirlo arranca todo (EventBridge)
         │
         ▼
   Step Functions "eco-clip-pipeline" (Standard, JSONata)
     LeerManifiesto → ValidarManifiesto → MarcarEnProceso
+    → ExtraerDiapositivas (Lambda, solo con slidesPdfKey: una imagen por diapositiva)
     → Transcribir (SDK directo, sin Lambda) → Esperar 20 s ⇄ ConsultarTranscripcion
     → SlideSync (Lambda: Bedrock Converse propone, el validador decide)
     → Map por clip: PrepararClip (Lambda) → RenderizarClip (state machine de HyperFrames) → CopiarClip
@@ -15,6 +17,7 @@ s3://eco-clip-media-<cuenta>/
                        · cualquier error → GuardarError → Fallo
         │
         ▼
+  raw/<talkId>/slides/page-NNN.png       (imágenes del PDF)
   transcripts/<talkId>/transcribe.json   (Transcribe)
   talks/<talkId>.json                    (lo que lee la web: mismo formato que data/*.json)
   renders/<talkId>/<clipId>.mp4          (clips verticales)
@@ -24,6 +27,7 @@ s3://eco-clip-media-<cuenta>/
 - **Región:** us-east-1. **Modelo:** `MODEL_ID` de la Lambda (`us.amazon.nova-2-lite-v1:0` por ahora; parámetro `ModelId` del stack).
 - **Manifiesto:** ver `examples/charla-agentcore.manifest.json`. `talkId` solo `[a-z0-9-]`, el manifiesto va en `jobs/<talkId>/manifest.json` y el audio bajo `raw/`; si no, la state machine termina en `ManifiestoInvalido` sin gastar nada.
 - **Fallos:** reintentos con backoff en Transcribe, Lambda y throttling de Bedrock. Si el modelo falla o responde mal, la Lambda usa el reparto proporcional y lo deja anotado en `meta.slidesync`.
+- **Imágenes de las diapositivas:** con `slidesPdfKey`, cada una sale de su página del PDF (`slides[].page`; sin ese campo vale el orden). Si la cantidad de páginas no coincide y falta `page`, la charla termina en FAILED antes de transcribir. Usa PDFium y las dependencias están en `functions/slideimages/`.
 - **Falta:** la lectura de slides con un modelo con visión (hoy las slides y bullets vienen en el manifiesto).
 
 ## Render de clips

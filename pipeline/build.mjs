@@ -1,4 +1,5 @@
 // Compila las Lambdas del pipeline en pipeline/dist/<función>/.
+// La de imágenes de diapositivas lleva PDFium en WebAssembly: no depende de la arquitectura.
 // La de render lleva además el ffmpeg de Linux x86_64 y GSAP: sus dependencias se instalan
 // aparte (functions/render/package.json), sin importar en qué sistema corra el build.
 import { build } from "esbuild";
@@ -12,6 +13,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const fn = (name) => join(here, "functions", name);
 const dist = (name) => join(here, "dist", name);
 const common = { bundle: true, platform: "node", target: "node24", format: "esm", logLevel: "info" };
+
+// PDFium: las dependencias van aparte (functions/slideimages/package.json).
+const slideImagesDir = fn("slideimages");
+execFileSync("npm", ["ci", "--no-audit", "--no-fund"], { cwd: slideImagesDir, stdio: "inherit" });
 
 const renderDir = fn("render");
 execFileSync("npm", ["ci", "--no-audit", "--no-fund"], {
@@ -32,6 +37,16 @@ await build({
   outfile: join(dist("slidesync"), "index.mjs"),
   external: ["@aws-sdk/*"],
 });
+await build({
+  ...common,
+  entryPoints: [join(slideImagesDir, "index.ts")],
+  outfile: join(dist("slideimages"), "index.mjs"),
+  banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
+});
+copyFileSync(
+  join(slideImagesDir, "node_modules", "@hyzyla", "pdfium", "dist", "pdfium.wasm"),
+  join(dist("slideimages"), "pdfium.wasm"),
+);
 await build({
   ...common,
   entryPoints: [join(renderDir, "index.ts")],

@@ -12,6 +12,11 @@ Parameters:
     Type: String
     Default: us.amazon.nova-2-lite-v1:0
     Description: Perfil de inferencia us. para el slide-sync (provisorio hasta la comparación de S1)
+  SlideImageMaxSide:
+    Type: Number
+    Default: 1920
+    MinValue: 1
+    Description: Lado más largo, en píxeles, de las imágenes que salen del PDF
   RenderStackName:
     Type: String
     Default: ""
@@ -101,6 +106,56 @@ Resources:
           MODEL_ID: !Ref ModelId
       LoggingConfig:
         LogGroup: !Ref SlideSyncLogGroup
+        LogFormat: JSON
+      Tags:
+        - { Key: project, Value: eco-clip }
+
+  # ---------- Lambda que pasa el PDF a imágenes ----------
+  SlideImagesLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  SlideImagesRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: slide-images
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:aws:s3:::${BucketName}/raw/*
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::${BucketName}/raw/*/slides/*
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt SlideImagesLogGroup.Arn
+
+  SlideImagesFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: Pasa el PDF de Eco-clip a una imagen por diapositiva
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      Handler: index.handler
+      Code: dist/slideimages
+      MemorySize: 2048
+      Timeout: 300
+      Role: !GetAtt SlideImagesRole.Arn
+      Environment:
+        Variables:
+          SLIDE_IMAGE_MAX_SIDE: !Ref SlideImageMaxSide
+      LoggingConfig:
+        LogGroup: !Ref SlideImagesLogGroup
         LogFormat: JSON
       Tags:
         - { Key: project, Value: eco-clip }
@@ -218,6 +273,7 @@ Resources:
                   - !GetAtt SlideSyncFunction.Arn
                   - !Sub "${SlideSyncFunction.Arn}:*"
                   - !GetAtt RenderClipFunction.Arn
+                  - !GetAtt SlideImagesFunction.Arn
               # Entrega de logs de Step Functions: estas acciones solo aceptan "*".
               - Effect: Allow
                 Action:
@@ -270,6 +326,7 @@ Resources:
       DefinitionSubstitutions:
         SlideSyncArn: !GetAtt SlideSyncFunction.Arn
         RenderClipArn: !GetAtt RenderClipFunction.Arn
+        SlideImagesArn: !GetAtt SlideImagesFunction.Arn
         RenderMaxConcurrency: !Ref RenderMaxConcurrency
         RenderStateMachineArn: !If
           - RenderEnabled
