@@ -17,6 +17,7 @@ Bucket: `eco-clip-media-<cuenta>` (hoy `eco-clip-media-730335553338`). Privado, 
 | `raw/<talkId>/` | Frontend (carga) o integrante a mano | Transcribe, workers | Materiales originales: MP4, M4A, PDF |
 | `jobs/<talkId>/manifest.json` | Frontend | State machine (EventBridge) | Contrato 2. **Subirlo inicia el pipeline** |
 | `transcripts/<talkId>/transcribe.json` | Transcribe | Lambda slide-sync | Salida cruda de Amazon Transcribe |
+| `transcripts/<talkId>/corrected.json` | Lambda de corrección | Lambda slide-sync | Misma forma que `transcribe.json` (`results.items`) sin `audio_segments`, más `transcriptFix` (cambios, tokens y tiempo). Si falta, slide-sync usa `transcribe.json` |
 | `talks/<talkId>.json` | Lambda slide-sync | Frontend | Contrato 4 |
 | `talks/<talkId>.status.json` | State machine y Lambda | Frontend | Contrato 3 |
 | `vocab/` | Procesamiento | Transcribe | Vocabularios personalizados |
