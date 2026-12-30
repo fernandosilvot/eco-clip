@@ -9,13 +9,15 @@ s3://eco-clip-media-<cuenta>/
   Step Functions "eco-clip-pipeline" (Standard, JSONata)
     LeerManifiesto → ValidarManifiesto → MarcarEnProceso
     → Transcribir (SDK directo, sin Lambda) → Esperar 20 s ⇄ ConsultarTranscripcion
+    → CorregirTranscripcion (Lambda: Bedrock propone, el código valida; si falla, sigue con la de Transcribe)
     → SlideSync (Lambda: Bedrock Converse propone, el validador decide)
     → Map por clip: PrepararClip (Lambda) → RenderizarClip (state machine de HyperFrames) → CopiarClip
     → PublicarClips → MarcarListo → Listo
                        · cualquier error → GuardarError → Fallo
         │
         ▼
-  transcripts/<talkId>/transcribe.json   (Transcribe)
+  transcripts/<talkId>/transcribe.json   (Transcribe, no se modifica)
+  transcripts/<talkId>/corrected.json    (misma forma, corregida; la que lee SlideSync)
   talks/<talkId>.json                    (lo que lee la web: mismo formato que data/*.json)
   renders/<talkId>/<clipId>.mp4          (clips verticales)
   talks/<talkId>.status.json             (RUNNING → DONE / FAILED, para mostrar progreso)
@@ -25,6 +27,16 @@ s3://eco-clip-media-<cuenta>/
 - **Manifiesto:** ver `examples/charla-agentcore.manifest.json`. `talkId` solo `[a-z0-9-]`, el manifiesto va en `jobs/<talkId>/manifest.json` y el audio bajo `raw/`; si no, la state machine termina en `ManifiestoInvalido` sin gastar nada.
 - **Fallos:** reintentos con backoff en Transcribe, Lambda y throttling de Bedrock. Si el modelo falla o responde mal, la Lambda usa el reparto proporcional y lo deja anotado en `meta.slidesync`.
 - **Falta:** la lectura de slides con un modelo con visión (hoy las slides y bullets vienen en el manifiesto).
+
+## Corrección de la transcripción
+
+La Lambda `TranscriptFixFunction` manda la transcripción a Bedrock por tramos de hasta 600 palabras, con los títulos y bullets de las slides como contexto. El modelo no devuelve el texto: devuelve reemplazos (`{at, count, to}`) y `src/transcript-fix.ts` decide cuáles entran.
+
+- **Se descarta** lo que esté fuera de rango, se pise con otro reemplazo, cambie un número, no se parezca a lo transcrito (salvo siglas y nombres de las slides, como `S3`) o toque palabras que usan `corrections` o `startAfter`. Si un tramo quiere cambiar más del 30 % de sus palabras (y más de 10), se descarta entero.
+- **Tiempos:** salen siempre de Transcribe. Si cambia la cantidad de palabras, se reparte el tiempo del tramo.
+- **Fallos:** un tramo que falla queda sin corregir. Si falla la Lambda, SlideSync usa `transcribe.json`.
+- **Modelo:** parámetro `TranscriptModelId` (llega como `BEDROCK_MODEL_ID`).
+- **Para comparar y medir:** `transcriptFix` en `corrected.json` tiene cada cambio, los descartados, los errores, los tokens y `latencyMs`.
 
 ## Render de clips
 

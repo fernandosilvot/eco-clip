@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   Eco-clip pipeline (us-east-1): un manifiesto en s3://<bucket>/jobs/<talkId>/manifest.json
-  dispara Step Functions -> Transcribe -> Lambda de slide-sync (Bedrock Converse + validador)
+  dispara Step Functions -> Transcribe -> Lambda que corrige la transcripción (Bedrock) -> Lambda de slide-sync (Bedrock Converse + validador)
   -> s3://<bucket>/talks/<talkId>.json -> render de clips con HyperFrames. Se despliega con pipeline/deploy.sh.
 
 Parameters:
@@ -12,6 +12,10 @@ Parameters:
     Type: String
     Default: us.amazon.ergo-1.0
     Description: Perfil de inferencia us. para el slide-sync (provisorio hasta la comparación de S1)
+  TranscriptModelId:
+    Type: String
+    Default: us.amazon.nova-2-lite-v1:0
+    Description: Perfil de inferencia us. para corregir la transcripción (BEDROCK_MODEL_ID de esa Lambda)
   RenderStackName:
     Type: String
     Default: ""
@@ -101,6 +105,66 @@ Resources:
           MODEL_ID: !Ref ModelId
       LoggingConfig:
         LogGroup: !Ref SlideSyncLogGroup
+        LogFormat: JSON
+      Tags:
+        - { Key: project, Value: eco-clip }
+
+  # ---------- Lambda que corrige la transcripción ----------
+  TranscriptFixLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  TranscriptFixRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: transcript-fix
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub arn:aws:s3:::${BucketName}/jobs/*
+                  - !Sub arn:aws:s3:::${BucketName}/transcripts/*/transcribe.json
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::${BucketName}/transcripts/*/corrected.json
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${TranscriptModelId}
+                  # El perfil us. enruta a us-east-1, us-east-2 o us-west-2.
+                  - !Sub
+                    - arn:aws:bedrock:*::foundation-model/${Foundation}
+                    - Foundation: !Select [1, !Split ["us.", !Ref TranscriptModelId]]
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt TranscriptFixLogGroup.Arn
+
+  TranscriptFixFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: Corrige la transcripción de Eco-clip con las slides como contexto (Bedrock Converse + validador)
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      Handler: index.handler
+      Code: dist/transcriptfix
+      MemorySize: 512
+      Timeout: 300
+      Role: !GetAtt TranscriptFixRole.Arn
+      Environment:
+        Variables:
+          BEDROCK_MODEL_ID: !Ref TranscriptModelId
+      LoggingConfig:
+        LogGroup: !Ref TranscriptFixLogGroup
         LogFormat: JSON
       Tags:
         - { Key: project, Value: eco-clip }
@@ -215,6 +279,7 @@ Resources:
               - Effect: Allow
                 Action: lambda:InvokeFunction
                 Resource:
+                  - !GetAtt TranscriptFixFunction.Arn
                   - !GetAtt SlideSyncFunction.Arn
                   - !Sub "${SlideSyncFunction.Arn}:*"
                   - !GetAtt RenderClipFunction.Arn
@@ -268,6 +333,7 @@ Resources:
       RoleArn: !GetAtt StateMachineRole.Arn
       DefinitionS3Location: statemachine.asl.json
       DefinitionSubstitutions:
+        TranscriptFixArn: !GetAtt TranscriptFixFunction.Arn
         SlideSyncArn: !GetAtt SlideSyncFunction.Arn
         RenderClipArn: !GetAtt RenderClipFunction.Arn
         RenderMaxConcurrency: !Ref RenderMaxConcurrency

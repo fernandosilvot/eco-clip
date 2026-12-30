@@ -26,12 +26,14 @@ const expected = JSON.parse(readFileSync(join(renderDir, "package.json"), "utf8"
 const actual = createHash("sha256").update(readFileSync(ffmpeg)).digest("hex");
 if (actual !== expected) throw new Error(`ffmpeg descargado con sha256 ${actual}; se esperaba ${expected}`);
 
-await build({
-  ...common,
-  entryPoints: [join(fn("slidesync"), "index.ts")],
-  outfile: join(dist("slidesync"), "index.mjs"),
-  external: ["@aws-sdk/*"],
-});
+for (const name of ["slidesync", "transcriptfix"]) {
+  await build({
+    ...common,
+    entryPoints: [join(fn(name), "index.ts")],
+    outfile: join(dist(name), "index.mjs"),
+    external: ["@aws-sdk/*"],
+  });
+}
 await build({
   ...common,
   entryPoints: [join(renderDir, "index.ts")],

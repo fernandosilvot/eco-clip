@@ -60,6 +60,7 @@ pipeline = PipelineStack(
     # Sin -c modelId=... manda el default de pipeline/template.yaml (Ergo, provisorio
     # hasta el voto con las 3 charlas). Así la plantilla es la única fuente del modelo.
     model_id=ctx("modelId"),
+    transcript_model_id=ctx("transcriptModelId"),
     bedrock_models=ctx("bedrockModels", ["us.amazon.ergo-1.0", "us.amazon.nova-2-lite-v1:0"]),
     render_parameters={
         "RenderStackName": ctx("renderStackName"),

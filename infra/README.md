@@ -5,7 +5,7 @@ Dos stacks, desplegables en cualquier cuenta con un perfil de AWS:
 | Stack | Qué crea |
 | --- | --- |
 | `EcoClipStorage` | Con `existingBucket=false`, el bucket `eco-clip-media-<cuenta>` (privado, cifrado, solo HTTPS, eventos a EventBridge, lifecycle en `raw/ transcripts/ jobs/ deploy/`), vocabularios de Transcribe desde `vocab/*.txt` y, opcional, un Budget |
-| `EcoClipPipeline` | Todo `pipeline/template.yaml` importado con `CfnInclude` (Step Functions, Lambda de slide-sync, roles, regla de EventBridge), más permisos de Bedrock para Nova 2 Lite y Ergo y una política administrada reutilizable (`eco-clip-bedrock-invoke-<región>`) |
+| `EcoClipPipeline` | Todo `pipeline/template.yaml` importado con `CfnInclude` (Step Functions, Lambdas de corrección y slide-sync, roles, regla de EventBridge), más permisos de Bedrock para Nova 2 Lite y Ergo y una política administrada reutilizable (`eco-clip-bedrock-invoke-<región>`) |
 
 `pipeline/template.yaml` y `pipeline/statemachine.asl.json` siguen siendo la fuente de verdad del pipeline: CDK los lee en cada `synth`.
 El bucket se retiene al hacer `destroy` (salvo `destroyBucket=true`).
@@ -86,6 +86,7 @@ Se cambian en `cdk.json` o con `-c "clave=valor"` (repetible, siempre entre comi
 | `manageVocabularies` | `true` | `false` si los vocabularios ya existen en la cuenta |
 | `languageCode` | `es-US` | Idioma de los vocabularios |
 | `modelId` | sin valor | `MODEL_ID` de la Lambda de slide-sync. Sin valor queda el `Default` de `pipeline/template.yaml` (Ergo, provisorio hasta el voto con 3 charlas). Ej.: `-c "modelId=us.amazon.nova-2-lite-v1:0"` |
+| `transcriptModelId` | sin valor | `BEDROCK_MODEL_ID` de la Lambda que corrige la transcripción (perfil `us.`). Sin valor queda el `Default` de `pipeline/template.yaml` (Nova 2 Lite) |
 | `bedrockModels` | Ergo y Nova 2 Lite | Modelos que la Lambda y la política pueden invocar; tiene que incluir el `modelId` que se use. Separados por comas. Ej.: `-c "bedrockModels=us.amazon.ergo-1.0,us.amazon.nova-2-lite-v1:0"` |
 | `renderStackName` | sin valor | Stack de HyperFrames ya desplegado en la misma cuenta y región. Sin valor no se renderizan clips. Ej.: `-c "renderStackName=<stack>"` |
 | `renderFps`, `renderWidth`, `renderHeight`, `renderMaxConcurrency`, `renderMaxParallelChunks` | sin valor | Pisan los defaults `Render*` de `pipeline/template.yaml` |

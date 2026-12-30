@@ -21,6 +21,7 @@ TEMPLATE = PIPELINE_DIR / "template.yaml"
 ASL = PIPELINE_DIR / "statemachine.asl.json"
 # Lambdas de la plantilla: recurso -> carpeta que deja `npm run build:pipeline`.
 LAMBDA_DIST = {
+    "TranscriptFixFunction": PIPELINE_DIR / "dist" / "transcriptfix",
     "SlideSyncFunction": PIPELINE_DIR / "dist" / "slidesync",
     "RenderClipFunction": PIPELINE_DIR / "dist" / "render",
 }
@@ -66,6 +67,7 @@ class PipelineStack(Stack):
         *,
         bucket_name: str,
         model_id: str | None,
+        transcript_model_id: str | None,
         bedrock_models: list[str],
         render_parameters: dict[str, object],
         **kwargs,
@@ -82,8 +84,12 @@ class PipelineStack(Stack):
             self,
             "Template",
             template_file=str(includable_template()),
-            # ModelId solo se pasa si se pidió por contexto: si no, queda el Default de la plantilla.
-            parameters={"BucketName": bucket_name, **({"ModelId": model_id} if model_id else {})},
+            # Los modelos solo se pasan si se pidieron por contexto: si no, queda el Default de la plantilla.
+            parameters={
+                "BucketName": bucket_name,
+                **({"ModelId": model_id} if model_id else {}),
+                **({"TranscriptModelId": transcript_model_id} if transcript_model_id else {}),
+            },
         )
         # Los Render* que vengan por contexto pisan el Default. No van en `parameters` porque CfnInclude
         # los volvería texto fijo y la condición RenderEnabled quedaría constante (cdk synth --strict lo rechaza).
