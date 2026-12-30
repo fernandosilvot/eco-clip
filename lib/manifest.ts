@@ -260,7 +260,7 @@ export interface JobManifest {
   videoKey?: string;
   brand: Brand;
   slides: Array<{ id: string; title: string; bullets: Array<{ id: string; text: string }> }>;
-  // PROPUESTOS (contrato 2, ampliación): el pipeline actual los ignora.
+  // PROPUESTOS (contrato 2, ampliación). slidesPdfKey se ignora hasta que exista el paso que saca las imágenes.
   slidesPdfKey?: string;
   speakers?: Array<{ name: string; handle?: string; imageKey?: string }>;
   outro?: { text: string; seconds: number };

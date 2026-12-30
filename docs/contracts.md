@@ -40,10 +40,13 @@ Tipo: `Manifest` en `pipeline/src/talk-builder.ts`. Ejemplo: `pipeline/examples/
 | `vocabulary` | No | Nombre de un vocabulario de Transcribe en READY |
 | `startAfter` | No | La charla empieza después de esta palabra |
 | `corrections` | No | `[[["asian","core"], "AgentCore"], ...]` |
-| `videoKey` | No | Empieza con `raw/`. Imagen de fondo de los clips; tiene que arrancar en el mismo momento que `audioKey`. Sin él, los clips salen sobre el fondo de la marca |
+| `videoKey` | No | Empieza con `raw/`. Imagen de fondo de los clips; tiene que arrancar en el mismo momento que `audioKey`. Sin él, los clips salen sobre el fondo de la marca. Si es vertical, ocupa toda la pantalla (PROPUESTO) |
 | `videoUrl`, `carousel` | No | Se copian al resultado |
+| `slides[].imageKey` | No (PROPUESTO) | Empieza con `raw/`. PNG, JPG o WebP de la diapositiva. Si están todas las del clip, reemplazan al video de fondo horizontal; el vertical queda debajo de la diapositiva |
+| `speakers[]` | No (PROPUESTO) | `{ name, handle?, imageKey?, videoKey?, crop?, voice? }`, hasta 3. `videoKey` arranca junto con `audioKey`; `crop` es `{ x, y, size }` en píxeles. `voice` es la etiqueta de Transcribe (`spk_0`); sin ella, la primera voz que se oye es la primera persona de la lista |
+| `outro` | No (PROPUESTO) | `{ text, seconds? }`. Cierre del clip con los `handle` de los ponentes; 4 s por defecto |
 
-Si el manifiesto no cumple, la state machine termina en `ManifiestoInvalido` sin gastar.
+Si el manifiesto no cumple, la state machine termina en `ManifiestoInvalido` sin gastar, y el error dice qué campos fallaron.
 
 **Ampliación PROPUESTA** (acordar Fernando + Matías + Carli) para el material de dos dispositivos:
 
@@ -103,6 +106,8 @@ Tipo: `Talk` en `lib/demo.ts`. Ejemplo real: `data/charla-agentcore.json`. Es lo
 | `words[]` | `{ text, start, end }`: transcripción con puntuación pegada y correcciones aplicadas |
 | `cues[]` | `{ slideId, bulletId, text, at, wordIndex, source: "model" \| "fallback" }` |
 | `clips[]` | `{ id, title, hook, start, end, file?, fileKey? }`: `file` es la URL del MP4 cuando existe; `fileKey` es su clave en el bucket (`renders/<talkId>/<clipId>.mp4`), que es privado: la web tiene que firmar la URL |
+| `slides[].imageKey?`, `speakers[]?`, `outro?` | PROPUESTO. Del manifiesto (contrato 2) |
+| `voices[]?` | PROPUESTO. `{ speaker, start, end }`: tramos en que habla `speakers[speaker]`, según Transcribe (separa tantas voces como `speakers`, 2 como mínimo) |
 | `carousel[]` | Textos de cada tarjeta |
 | `videoUrl?`, `audioUrl?` | Medios originales para el reproductor |
 | `meta` | `source`, `transcribe { language, vocabulary, corrections }`, `slidesync { model, latencyMs, inputTokens, outputTokens, validationErrors[], source }`, `builtAt` |
@@ -133,6 +138,8 @@ Lo hace la state machine después de slide-sync, con un `Map` sobre los clips. P
 1. **Preparar** (Lambda `RenderClipFunction`): recorta la fuente al tramo del clip con ffmpeg, arma el proyecto HyperFrames y lo sube al bucket de ese stack.
 2. **Renderizar**: `states:startExecution.sync:2` sobre la state machine de HyperFrames (`hyperframes lambda deploy`).
 3. **Copiar**: el MP4 pasa a `renders/<talkId>/<clipId>.mp4` de nuestro bucket, porque el de HyperFrames vence a los 7 días.
+
+Diseño del clip (PROPUESTO): título arriba, diapositiva entera y quieta al centro, bullets debajo en su palabra y subtítulos. Con `speakers`, sus caras van arriba y se ilumina quien habla; con `outro`, el clip termina con el texto y los usuarios. Todo es opcional: sin foto van las iniciales, sin imágenes de diapositivas se usa el video entero y sin video quedan solo los textos. Con video vertical, quien habla ya se ve: el video va a pantalla completa, o debajo de la diapositiva si hay imagen, y no se agregan las caras.
 
 Al final, la misma Lambda anota `clips[].fileKey` en `talks/<talkId>.json`.
 

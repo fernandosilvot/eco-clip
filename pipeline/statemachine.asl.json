@@ -17,23 +17,25 @@
         "manifestKey": "{% $exists($states.input.detail) ? $states.input.detail.object.key : $states.input.manifestKey %}",
         "manifest": "{% $parse($states.result.Body) %}"
       },
+      "Next": "RevisarManifiesto"
+    },
+    "RevisarManifiesto": {
+      "Type": "Pass",
+      "Comment": "Contrato 2. Junta todos los errores con el nombre del campo, antes de gastar en Transcribe, Bedrock y render.",
+      "Assign": {
+        "manifestErrors": "{% ( $raw := function($k) { $type($k) = 'string' ? $substring($k, 0, 4) = 'raw/' : false }; $image := function($k) { $raw($k) ? $contains($k, /\\.(png|jpe?g|webp)$/i) : false }; $text := function($t) { $type($t) = 'string' ? $length($trim($t)) > 0 : false }; $int := function($n, $min) { $type($n) = 'number' ? $n >= $min and $floor($n) = $n : false }; $id := $type($manifest.talkId) = 'string' ? $contains($manifest.talkId, /^[a-z0-9-]{1,64}$/) : false; $speakers := $exists($manifest.speakers) ? [$manifest.speakers] : []; [ $id ? ($manifestKey != 'jobs/' & $manifest.talkId & '/manifest.json' ? 'el archivo no está en jobs/<talkId>/manifest.json') : 'talkId: tiene que cumplir [a-z0-9-], hasta 64', $not($raw($manifest.audioKey)) ? 'audioKey: tiene que estar en raw/', $exists($manifest.videoKey) and $not($raw($manifest.videoKey)) ? 'videoKey: tiene que estar en raw/', $count($manifest.slides) = 0 ? 'slides: falta al menos una', $map([$manifest.slides], function($s, $i) { $exists($s.imageKey) and $not($image($s.imageKey)) ? 'slides[' & $string($i) & '].imageKey: tiene que ser PNG, JPG o WebP en raw/' }), $count($speakers) > 3 ? 'speakers: máximo 3', $map($speakers, function($s, $i) { $not($text($s.name)) ? 'speakers[' & $string($i) & '].name: vacío' }), $map($speakers, function($s, $i) { $exists($s.imageKey) and $not($image($s.imageKey)) ? 'speakers[' & $string($i) & '].imageKey: tiene que ser PNG, JPG o WebP en raw/' }), $map($speakers, function($s, $i) { $exists($s.videoKey) and $not($raw($s.videoKey)) ? 'speakers[' & $string($i) & '].videoKey: tiene que estar en raw/' }), $map($speakers, function($s, $i) { $exists($s.crop) and $not($int($s.crop.x, 0) and $int($s.crop.y, 0) and $int($s.crop.size, 1)) ? 'speakers[' & $string($i) & '].crop: x e y enteros desde 0 y size entero mayor que 0' }), $exists($manifest.outro) and $not($text($manifest.outro.text)) ? 'outro.text: vacío', $exists($manifest.outro.seconds) and $not($type($manifest.outro.seconds) = 'number' ? $manifest.outro.seconds > 0 : false) ? 'outro.seconds: tiene que ser un número mayor que 0' ] ) %}"
+      },
       "Next": "ValidarManifiesto"
     },
     "ValidarManifiesto": {
       "Type": "Choice",
-      "Comment": "talkId seguro, el manifiesto en su propia carpeta y el audio bajo raw/.",
-      "Choices": [
-        {
-          "Condition": "{% $type($manifest.talkId) = 'string' and $contains($manifest.talkId, /^[a-z0-9-]{1,64}$/) and $manifestKey = 'jobs/' & $manifest.talkId & '/manifest.json' and $type($manifest.audioKey) = 'string' and $substring($manifest.audioKey, 0, 4) = 'raw/' and $count($manifest.slides) > 0 and ($not($exists($manifest.videoKey)) or ($type($manifest.videoKey) = 'string' and $substring($manifest.videoKey, 0, 4) = 'raw/')) %}",
-          "Next": "MarcarEnProceso"
-        }
-      ],
+      "Choices": [{ "Condition": "{% $count($manifestErrors) = 0 %}", "Next": "MarcarEnProceso" }],
       "Default": "ManifiestoInvalido"
     },
     "ManifiestoInvalido": {
       "Type": "Fail",
       "Error": "ManifiestoInvalido",
-      "Cause": "Falta talkId [a-z0-9-], el manifiesto no está en jobs/<talkId>/manifest.json, el audio (o el video, si viene videoKey) no está en raw/ o no hay slides."
+      "Cause": "{% $join($manifestErrors, '; ') %}"
     },
     "MarcarEnProceso": {
       "Type": "Task",
@@ -56,7 +58,7 @@
         "Media": { "MediaFileUri": "{% 's3://' & $bucket & '/' & $manifest.audioKey %}" },
         "OutputBucketName": "{% $bucket %}",
         "OutputKey": "{% 'transcripts/' & $manifest.talkId & '/transcribe.json' %}",
-        "Settings": "{% $merge([{'ShowSpeakerLabels': true, 'MaxSpeakerLabels': 2}, $exists($manifest.vocabulary) ? {'VocabularyName': $manifest.vocabulary} : {}]) %}"
+        "Settings": "{% $merge([{'ShowSpeakerLabels': true, 'MaxSpeakerLabels': $max([2, $count($manifest.speakers)])}, $exists($manifest.vocabulary) ? {'VocabularyName': $manifest.vocabulary} : {}]) %}"
       },
       "Assign": { "jobName": "{% $states.result.TranscriptionJob.TranscriptionJobName %}" },
       "Retry": [

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildTalk, applyCorrections, trimStart, parseProposal, type Manifest } from "../pipeline/src/talk-builder.ts";
+import { buildTalk, applyCorrections, trimStart, parseProposal, voicesFrom, type Manifest } from "../pipeline/src/talk-builder.ts";
 
 const item = (content: string, start: number) => ({
   type: "pronunciation",
@@ -35,6 +35,30 @@ const MANIFEST: Manifest = {
 };
 
 const reply = (text: string) => async () => ({ text, latencyMs: 5, inputTokens: 10, outputTokens: 5 });
+
+test("las voces de Transcribe se asignan a los ponentes", async () => {
+  const labeled = [["spk_0", 0], ["spk_0", 0.5], ["spk_1", 1], ["spk_1", 5], ["spk_0", 6]].map(([speaker_label, t]) => ({
+    ...item("x", t as number),
+    speaker_label: speaker_label as string,
+  }));
+  const people = [{ name: "Ana" }, { name: "Luz" }];
+  assert.deepEqual(voicesFrom(labeled, people).map((v) => [v.speaker, v.start, v.end]), [[0, 0, 0.9], [1, 1, 1.4], [1, 5, 5.4], [0, 6, 6.4]]);
+  // El manifiesto puede corregir quién es cada voz.
+  assert.equal(voicesFrom(labeled, [{ name: "Ana", voice: "spk_1" }, { name: "Luz" }])[0].speaker, 1);
+
+  const talk = await buildTalk(
+    { ...MANIFEST, speakers: [{ name: "Ana", voice: "spk_0" }], outro: { text: "Seguime" } },
+    ITEMS.map((i) => ({ ...i, speaker_label: "spk_0" })),
+    reply("nada"),
+    "m",
+  );
+  assert.deepEqual(talk.speakers, [{ name: "Ana" }]);
+  assert.equal(talk.voices?.[0].speaker, 0);
+  assert.equal(talk.outro?.text, "Seguime");
+  // Sin los campos nuevos, la charla sale como antes.
+  const before = await buildTalk(MANIFEST, ITEMS, reply("nada"), "m");
+  assert.ok(!("speakers" in before) && !("voices" in before) && !("outro" in before));
+});
 
 test("corrige términos y recorta la transición", () => {
   const words = ITEMS.filter((i) => i.type === "pronunciation").map((i) => ({

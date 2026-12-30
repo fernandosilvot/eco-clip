@@ -67,7 +67,7 @@ Documentos del repo:
 | --- | --- | --- | --- |
 | #4 | Matías | CDK en `infra/` | Base de la cadena del pipeline |
 | #9 | Matías | Render en la state machine | Sobre #4 |
-| #13 | Carli | Rediseño del clip (borrador) | Sobre #9. Falta validar el manifiesto y `MaxSpeakerLabels` |
+| #13 | Carli | Rediseño del clip (borrador) | Sobre #21. Falta probar un render en AWS |
 | #14 | Matías | Imágenes de las diapositivas desde el PDF (borrador) | Sobre #13 |
 | #10 | Fernando | La web reproduce clips desde `fileKey` | Listo para revisar |
 | #2 | Carli | Modelos Ergo y Nova 2 Lite | Conflicto en `docs/decisiones.md` |

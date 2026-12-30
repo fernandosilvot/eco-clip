@@ -5,6 +5,7 @@
 // No llama a AWS: recibe el modelo como función, así se prueba sin red.
 
 import { wordsFromTranscribe, resolveCues, type Bullet, type Proposal, type Word, type Cue } from "../../lib/slidesync.ts";
+import type { Outro, Speaker, Voice } from "./clip-project.ts";
 
 export interface Manifest {
   talkId: string; // [a-z0-9-], también es la carpeta jobs/<talkId>/
@@ -19,7 +20,9 @@ export interface Manifest {
   startAfter?: string; // la charla empieza después de esta palabra ("arrancar")
   corrections?: Array<[string[], string]>; // edición ligera: ["asian","core"] -> "AgentCore"
   brand: unknown;
-  slides: Array<{ id: string; title: string; bullets: Array<{ id: string; text: string }> }>;
+  slides: Array<{ id: string; title: string; imageKey?: string; bullets: Array<{ id: string; text: string }> }>;
+  speakers?: Array<Speaker & { voice?: string }>; // voice: etiqueta de Transcribe ("spk_0")
+  outro?: Outro;
   carousel?: string[];
 }
 
@@ -60,6 +63,30 @@ export function trimStart(words: Word[], startAfter?: string): Word[] {
   if (!startAfter) return words;
   const i = words.findIndex((w) => norm(w.text).startsWith(norm(startAfter)));
   return i >= 0 && i < words.length - 1 ? words.slice(i + 1) : words;
+}
+
+type LabeledItem = Parameters<typeof wordsFromTranscribe>[0][number] & { speaker_label?: string };
+
+/**
+ * Tramos en que habla cada ponente, según las etiquetas de Transcribe. Sin "voice" en el
+ * manifiesto, la primera voz que aparece es el primer ponente de la lista, y así.
+ */
+export function voicesFrom(items: LabeledItem[], speakers: NonNullable<Manifest["speakers"]>): Voice[] {
+  const spoken = items.filter((it) => it.type === "pronunciation" && it.speaker_label);
+  const taken = new Set(speakers.map((s) => s.voice).filter(Boolean));
+  const free = [...new Set(spoken.map((it) => it.speaker_label!))].filter((l) => !taken.has(l));
+  const labels = speakers.map((s) => s.voice ?? free.shift());
+  const out: Voice[] = [];
+  for (const it of spoken) {
+    const speaker = labels.indexOf(it.speaker_label);
+    const start = Number(it.start_time);
+    const end = Number(it.end_time);
+    if (speaker < 0) continue;
+    const last = out[out.length - 1];
+    if (last?.speaker === speaker && start - last.end < 1) last.end = end;
+    else out.push({ speaker, start, end });
+  }
+  return out;
 }
 
 export function bulletsOf(manifest: Manifest): Bullet[] {
@@ -142,6 +169,7 @@ export async function buildTalk(
   }
   const { cues, errors } = resolveCues(bullets, words, modelError ? null : parseProposal(reply.text));
   const starts = slideStarts(manifest, cues);
+  const voices = manifest.speakers?.length ? voicesFrom(transcribeItems, manifest.speakers) : [];
 
   return {
     slug: manifest.talkId,
@@ -153,9 +181,13 @@ export async function buildTalk(
     slides: manifest.slides.map((s) => ({
       id: s.id,
       title: s.title,
+      ...(s.imageKey ? { imageKey: s.imageKey } : {}),
       bullets: s.bullets.map((b) => ({ slideId: s.id, bulletId: b.id, text: b.text })),
     })),
     slideStarts: starts,
+    ...(manifest.speakers?.length ? { speakers: manifest.speakers.map(({ voice: _voice, ...s }) => s) } : {}),
+    ...(voices.length ? { voices } : {}),
+    ...(manifest.outro ? { outro: manifest.outro } : {}),
     words,
     cues,
     clips: clipsFor(manifest, words, starts),

@@ -7,7 +7,7 @@ s3://eco-clip-media-<cuenta>/
         │
         ▼
   Step Functions "eco-clip-pipeline" (Standard, JSONata)
-    LeerManifiesto → ValidarManifiesto → MarcarEnProceso
+    LeerManifiesto → RevisarManifiesto → ValidarManifiesto → MarcarEnProceso
     → Transcribir (SDK directo, sin Lambda) → Esperar 20 s ⇄ ConsultarTranscripcion
     → SlideSync (Lambda: Bedrock Converse propone, el validador decide)
     → Map por clip: PrepararClip (Lambda) → RenderizarClip (state machine de HyperFrames) → CopiarClip
