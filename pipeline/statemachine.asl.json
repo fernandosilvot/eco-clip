@@ -42,7 +42,7 @@
         "Bucket": "{% $bucket %}",
         "Key": "{% 'talks/' & $manifest.talkId & '.status.json' %}",
         "ContentType": "application/json",
-        "Body": "{% $string({'talkId': $manifest.talkId, 'status': 'RUNNING', 'step': 'transcribe', 'execution': $states.context.Execution.Name, 'startedAt': $states.context.Execution.StartTime}) %}"
+        "Body": "{% {'talkId': $manifest.talkId, 'status': 'RUNNING', 'step': 'transcribe', 'execution': $states.context.Execution.Name, 'startedAt': $states.context.Execution.StartTime} %}"
       },
       "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "GuardarError", "Output": "{% $states.errorOutput %}" }],
       "Next": "Transcribir"
@@ -82,7 +82,7 @@
       "Arguments": { "TranscriptionJobName": "{% $jobName %}" },
       "Output": {
         "status": "{% $states.result.TranscriptionJob.TranscriptionJobStatus %}",
-        "reason": "{% $states.result.TranscriptionJob.FailureReason %}"
+        "reason": "{% $exists($states.result.TranscriptionJob.FailureReason) ? $states.result.TranscriptionJob.FailureReason : 'Transcribe no dio motivo' %}"
       },
       "Retry": [
         {
@@ -164,7 +164,7 @@
         "Bucket": "{% $bucket %}",
         "Key": "{% 'talks/' & $manifest.talkId & '.status.json' %}",
         "ContentType": "application/json",
-        "Body": "{% $string({'talkId': $manifest.talkId, 'status': 'RUNNING', 'step': 'render', 'execution': $states.context.Execution.Name, 'startedAt': $states.context.Execution.StartTime}) %}"
+        "Body": "{% {'talkId': $manifest.talkId, 'status': 'RUNNING', 'step': 'render', 'execution': $states.context.Execution.Name, 'startedAt': $states.context.Execution.StartTime} %}"
       },
       "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "GuardarError", "Output": "{% $states.errorOutput %}" }],
       "Next": "RenderizarClips"
@@ -313,7 +313,7 @@
         "Bucket": "{% $bucket %}",
         "Key": "{% 'talks/' & $manifest.talkId & '.status.json' %}",
         "ContentType": "application/json",
-        "Body": "{% $string($merge([{'talkId': $manifest.talkId, 'status': 'DONE', 'talkKey': $talkKey, 'finishedAt': $now()}, $count($failedClips) > 0 ? {'failedClips': $failedClips} : {}])) %}"
+        "Body": "{% $merge([{'talkId': $manifest.talkId, 'status': 'DONE', 'talkKey': $talkKey, 'finishedAt': $now()}, $count($failedClips) > 0 ? {'failedClips': $failedClips} : {}]) %}"
       },
       "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "GuardarError", "Output": "{% $states.errorOutput %}" }],
       "Next": "Listo"
@@ -329,7 +329,7 @@
         "Bucket": "{% $bucket %}",
         "Key": "{% 'talks/' & $manifest.talkId & '.status.json' %}",
         "ContentType": "application/json",
-        "Body": "{% $string({'talkId': $manifest.talkId, 'status': 'FAILED', 'error': $states.input.Error, 'cause': $states.input.Cause, 'execution': $states.context.Execution.Name}) %}"
+        "Body": "{% {'talkId': $manifest.talkId, 'status': 'FAILED', 'error': $states.input.Error, 'cause': $states.input.Cause, 'execution': $states.context.Execution.Name} %}"
       },
       "Output": "{% $states.input %}",
       "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "Fallo", "Output": "{% $states.input %}" }],

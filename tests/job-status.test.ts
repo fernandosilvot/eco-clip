@@ -28,3 +28,10 @@ test("stepLabel e isFinal", () => {
   assert.equal(isFinal("RUNNING"), false);
   assert.equal(isFinal("QUEUED"), false);
 });
+
+test("publicStatus lee el status.json guardado como texto dentro de texto (pipeline anterior al 27-12)", () => {
+  const doble = JSON.stringify({ talkId: "t1", status: "DONE", talkKey: "talks/t1.json" });
+  assert.equal(publicStatus("t1", doble).status, "DONE");
+  assert.equal(publicStatus("t1", doble).talkKey, "talks/t1.json");
+  assert.equal(publicStatus("t1", "no es json").status, "UNKNOWN");
+});
