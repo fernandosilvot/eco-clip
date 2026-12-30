@@ -100,6 +100,7 @@ export default function UploadForm({ baseBrand }: { baseBrand: Brand }) {
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState<Record<string, { name: string; loaded: number; total: number }>>({});
+  const [pdfMsg, setPdfMsg] = useState<{ kind: "ok" | "error" | "busy"; text: string } | null>(null);
 
   const parsed = useMemo(() => parseSlidesText(slidesText), [slidesText]);
   const busy = phase !== "idle";
@@ -143,6 +144,29 @@ export default function UploadForm({ baseBrand }: { baseBrand: Brand }) {
     setErrors(list);
     setPhase("idle");
     requestAnimationFrame(() => summaryRef.current?.focus());
+  }
+
+  /** Llena "Slides" con el texto del PDF, con la página de cada slide ("[p. N]") para el contrato 2. */
+  async function readPdf() {
+    if (!pdf) return;
+    if (slidesText.trim()) {
+      setPdfMsg({ kind: "error", text: "Vacía el campo Slides para llenarlo desde el PDF." });
+      return;
+    }
+    setPdfMsg({ kind: "busy", text: "Leyendo el PDF…" });
+    try {
+      const { slidesFromPdfFile } = await import("@/lib/pdf-browser");
+      const r = await slidesFromPdfFile(pdf, { pageMarks: true });
+      if (!r.text) {
+        setPdfMsg({ kind: "error", text: "El PDF no tiene texto para leer (¿son imágenes?). Escribe las slides a mano." });
+        return;
+      }
+      setSlidesText(r.text);
+      const skipped = r.pagesWithoutText ? ` Sin texto: ${r.pagesWithoutText} (quedaron fuera).` : "";
+      setPdfMsg({ kind: "ok", text: `Listo: ${r.pages} páginas leídas.${skipped} Revisa títulos y bullets antes de enviar.` });
+    } catch (err) {
+      setPdfMsg({ kind: "error", text: err instanceof Error ? err.message : "No se pudo leer el PDF." });
+    }
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -272,8 +296,28 @@ export default function UploadForm({ baseBrand }: { baseBrand: Brand }) {
         </div>
         <div className="field">
           <label htmlFor="f-pdf">PDF de las slides (opcional)</label>
-          <input {...fieldProps("f-pdf")} type="file" accept={accept("pdf")} onChange={(e) => setPdf(e.target.files?.[0] ?? null)} />
-          <Hint id="f-pdf">Hasta 50 MB.{pdf && ` Elegido: ${pdf.name} (${formatBytes(pdf.size)}).`}</Hint>
+          <input
+            {...fieldProps("f-pdf")}
+            type="file"
+            accept={accept("pdf")}
+            onChange={(e) => {
+              setPdf(e.target.files?.[0] ?? null);
+              setPdfMsg(null);
+            }}
+          />
+          <Hint id="f-pdf">
+            Hasta 50 MB. Con el PDF, cada clip muestra la imagen de su slide.{pdf && ` Elegido: ${pdf.name} (${formatBytes(pdf.size)}).`}
+          </Hint>
+          {pdf && (
+            <button type="button" className="button secondary" onClick={readPdf} disabled={pdfMsg?.kind === "busy"}>
+              Leer los textos del PDF
+            </button>
+          )}
+          {pdfMsg && (
+            <p className={pdfMsg.kind === "error" ? "field-error-inline" : "note"} role="status">
+              {pdfMsg.text}
+            </p>
+          )}
           <ErrorText id="f-pdf" />
         </div>
       </fieldset>
@@ -286,7 +330,8 @@ export default function UploadForm({ baseBrand }: { baseBrand: Brand }) {
             <textarea {...fieldProps("f-slides")} rows={12} value={slidesText} onChange={(e) => setSlidesText(e.target.value)} placeholder={SLIDES_PLACEHOLDER} required />
             <Hint id="f-slides">
               Una slide por bloque, separadas por una línea en blanco. Primera línea: el título. Debajo, cada bullet en
-              una línea que empieza con “-”. Al menos una slide con un bullet.
+              una línea que empieza con “-”. Al menos una slide con un bullet. Con PDF, “[p. 3]” al final del título dice
+              qué página es; sin marcas, la slide 1 es la página 1, la 2 la página 2, y así.
             </Hint>
             <ErrorText id="f-slides" />
           </div>
@@ -302,6 +347,7 @@ export default function UploadForm({ baseBrand }: { baseBrand: Brand }) {
                 {parsed.slides.map((s, i) => (
                   <li key={i}>
                     <strong>{s.title || <em className="field-error-inline">sin título</em>}</strong>
+                    {s.page !== undefined && <span className="note"> · p. {s.page}</span>}
                     {s.bullets.length ? (
                       <ul>
                         {s.bullets.map((b, j) => (

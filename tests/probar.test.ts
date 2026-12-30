@@ -133,3 +133,12 @@ test("slidesTextFromPdf: la letra más grande es el título y el resultado vuelv
 test("slidesTextFromPdf: PDF de puras imágenes devuelve texto vacío", () => {
   assert.deepEqual(slidesTextFromPdf([[], [], []]), { text: "", pagesWithoutText: 3 });
 });
+
+test("slidesTextFromPdf con pageMarks marca la página real aunque haya páginas sin texto", () => {
+  const { text } = slidesTextFromPdf(
+    [[{ text: "Uno", size: 30 }, { text: "bullet a", size: 12 }], [], [{ text: "Tres", size: 30 }, { text: "bullet b", size: 12 }]],
+    { pageMarks: true },
+  );
+  assert.match(text, /^Uno \[p\. 1\]/);
+  assert.match(text, /Tres \[p\. 3\]/);
+});

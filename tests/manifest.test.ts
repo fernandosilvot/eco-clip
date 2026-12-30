@@ -255,3 +255,23 @@ test("buildManifest usa el MP4 también como videoKey (fondo de los clips); un M
   const fuera = { ...mp4, videoKey: "raw/otra-charla/charla.mp4" };
   assert.equal(validateManifest(fuera)[0]?.field, "videoKey");
 });
+
+test("parseSlidesText lee la página del PDF con [p. N] al final del título", () => {
+  const { slides } = parseSlidesText("Intro [p. 2]\n- uno\n\nCierre [pág. 7]\n- dos\n\nSin marca\n- tres");
+  assert.deepEqual(slides.map((s) => [s.title, s.page]), [["Intro", 2], ["Cierre", 7], ["Sin marca", undefined]]);
+});
+
+test("buildManifest pone slides[].page solo con PDF: marcas si hay, si no el orden", () => {
+  const pdfKey = `raw/${ID}/slides.pdf`;
+  const conMarcas = buildManifest(ID, input({ slidesPdfKey: pdfKey, slidesText: "A [p. 3]\n- x\n\nB [p. 5]\n- y" }), BRAND);
+  assert.deepEqual(conMarcas.slides.map((s) => s.page), [3, 5]);
+  assert.deepEqual(validateManifest(conMarcas), []);
+  const sinMarcas = buildManifest(ID, input({ slidesPdfKey: pdfKey, slidesText: "A\n- x\n\nB\n- y" }), BRAND);
+  assert.deepEqual(sinMarcas.slides.map((s) => s.page), [1, 2]);
+  const sinPdf = buildManifest(ID, input({ slidesText: "A [p. 3]\n- x" }), BRAND);
+  assert.equal("page" in sinPdf.slides[0], false);
+  const mala = { ...conMarcas, slides: [{ ...conMarcas.slides[0], page: 0 }] };
+  assert.equal(validateManifest(mala)[0]?.field, "slides[0].page");
+  const sinPdfConPagina = { ...sinPdf, slides: [{ ...sinPdf.slides[0], page: 2 }] };
+  assert.equal(validateManifest(sinPdfConPagina)[0]?.field, "slides[0].page");
+});
