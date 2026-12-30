@@ -61,6 +61,10 @@ test("ffmpeg recorta el tramo; la entrada del render queda toda bajo el mismo pr
   // Con video: la imagen sale del video y el sonido del audio transcrito.
   const both = cutArgs({ audio: "a", video: "v" }, "out", { start: 10, end: 25.5 }, settings).join(" ");
   assert.match(both, /-ss 10 -i a -ss 10 -i v -map 1:v:0 -map 0:a:0/);
+  // El mismo MP4 para imagen y sonido se abre una sola vez.
+  const same = cutArgs({ audio: "m", video: "m" }, "out", { start: 10, end: 25.5 }, settings);
+  assert.equal(same.filter((a) => a === "-i").length, 1);
+  assert.match(same.join(" "), /-ss 10 -i m -map 0:v:0 -map 0:a:0/);
   const input = renderInput("bucket-render", "renders/exec/c1/", settings);
   assert.equal(input.ProjectS3Uri, "s3://bucket-render/renders/exec/c1/project.tar.gz");
   assert.equal(input.OutputS3Uri, "s3://bucket-render/renders/exec/c1/output.mp4");

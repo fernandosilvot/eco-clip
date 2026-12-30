@@ -256,6 +256,8 @@ export interface JobManifest {
   event: string;
   language: string;
   audioKey: string;
+  /** Contrato 2 (opcional): imagen de fondo de los clips. Con un MP4 es el mismo archivo que audioKey. */
+  videoKey?: string;
   brand: Brand;
   slides: Array<{ id: string; title: string; bullets: Array<{ id: string; text: string }> }>;
   // PROPUESTOS (contrato 2, ampliación): el pipeline actual los ignora.
@@ -293,6 +295,8 @@ export function buildManifest(talkId: string, input: SubmitInput, baseBrand: Bra
       bullets: s.bullets.map((text, j) => ({ id: `s${i + 1}b${j + 1}`, text })),
     })),
   };
+  // Un MP4 trae imagen: se usa de fondo en los clips (el sonido sigue saliendo de audioKey).
+  if (extOf(manifest.audioKey) === "mp4") manifest.videoKey = manifest.audioKey;
   const pdf = str(input.slidesPdfKey);
   if (pdf) manifest.slidesPdfKey = pdf;
   if (speakers.length)
@@ -329,6 +333,8 @@ export function validateManifest(m: JobManifest): FieldError[] {
   if (!str(m.audioKey)) e.push({ field: "audioKey", message: "falta el video o audio de la charla" });
   else if (!inRaw(m.audioKey, m.talkId)) e.push({ field: "audioKey", message: `tiene que estar en raw/${m.talkId}/` });
   else if (!MEDIA_EXT.includes(extOf(m.audioKey))) e.push({ field: "audioKey", message: "tiene que ser MP4, M4A o MP3" });
+  if (m.videoKey !== undefined && (!inRaw(m.videoKey, m.talkId) || extOf(m.videoKey) !== "mp4"))
+    e.push({ field: "videoKey", message: `tiene que ser un MP4 en raw/${m.talkId}/` });
 
   if (m.slidesPdfKey !== undefined) {
     if (!inRaw(m.slidesPdfKey, m.talkId)) e.push({ field: "slidesPdfKey", message: `tiene que estar en raw/${m.talkId}/` });

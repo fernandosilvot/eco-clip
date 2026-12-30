@@ -245,3 +245,13 @@ test("checkStoredObject revisa el tamaño real que devolvió HeadObject", () => 
   assert.equal(checkStoredObject("photo", 0, "x")?.field, "x");
   assert.match(checkStoredObject("pdf", 60 * 1024 * 1024, "slidesPdfKey")!.message, /máximo/);
 });
+
+test("buildManifest usa el MP4 también como videoKey (fondo de los clips); un M4A no lleva videoKey", () => {
+  const mp4 = buildManifest(ID, input({ audioKey: `raw/${ID}/charla.mp4` }), BRAND);
+  assert.equal(mp4.videoKey, `raw/${ID}/charla.mp4`);
+  assert.deepEqual(validateManifest(mp4), []);
+  const m4a = buildManifest(ID, input({ audioKey: `raw/${ID}/charla.m4a` }), BRAND);
+  assert.equal("videoKey" in m4a, false);
+  const fuera = { ...mp4, videoKey: "raw/otra-charla/charla.mp4" };
+  assert.equal(validateManifest(fuera)[0]?.field, "videoKey");
+});

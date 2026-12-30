@@ -136,7 +136,9 @@ async function prepare(event: PrepareEvent) {
     await writeFile(join(project, "index.html"), html);
     await copyFile(bundled("gsap.min.js"), join(project, gsapFile));
     const sign = (Key: string) => getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key }), { expiresIn: 900 });
-    const inputs = { audio: await sign(audioKey), ...(videoKey ? { video: await sign(videoKey) } : {}) };
+    // Si el video es el mismo archivo que el audio (un MP4 de la carga), va la misma URL: ffmpeg lo abre una sola vez.
+    const audioUrl = await sign(audioKey);
+    const inputs = { audio: audioUrl, ...(videoKey ? { video: videoKey === audioKey ? audioUrl : await sign(videoKey) } : {}) };
     await cut(inputs, join(project, source.file), clip, settings);
 
     const archive = join(work, "project.tar.gz");

@@ -156,11 +156,14 @@ export function cutArgs(
   const base = ["-nostdin", "-loglevel", "error", "-y"];
   const audio = ["-t", String(round(clip.end - clip.start)), "-c:a", "aac", "-movflags", "+faststart"];
   if (!inputs.video) return [...base, ...input(inputs.audio), "-map", "0:a:0", ...audio, output];
+  // Mismo archivo para imagen y sonido: una sola entrada. Con dos lecturas HTTP del mismo MP4,
+  // el ffmpeg de la Lambda cortaba el audio a ~1 s sin dar error (prueba del 27-12-2026).
+  const same = inputs.video === inputs.audio;
   return [
     ...base,
     ...input(inputs.audio),
-    ...input(inputs.video),
-    ...["-map", "1:v:0", "-map", "0:a:0"],
+    ...(same ? [] : input(inputs.video)),
+    ...["-map", same ? "0:v:0" : "1:v:0", "-map", "0:a:0"],
     ...["-vf", `scale=-2:'min(ih,${settings.height})'`, "-r", String(settings.fps)],
     ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"],
     ...audio,
