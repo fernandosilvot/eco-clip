@@ -178,10 +178,11 @@ export interface PdfLine {
  * La línea con la letra más grande es el título; las demás, bullets (máximo MAX_TRIAL_BULLETS, de 120 caracteres).
  * Las páginas sin texto (slides que son imagen) se saltan y se cuentan.
  */
-export function slidesTextFromPdf(pages: PdfLine[][]): { text: string; pagesWithoutText: number } {
+/** Con `pageMarks`, cada título termina en " [p. N]" (página del PDF), para que la carga sepa qué página es cada slide. */
+export function slidesTextFromPdf(pages: PdfLine[][], opts: { pageMarks?: boolean } = {}): { text: string; pagesWithoutText: number } {
   let pagesWithoutText = 0;
   const blocks: string[] = [];
-  for (const page of pages) {
+  for (const [index, page] of pages.entries()) {
     const lines = page
       .map((l) => ({ text: l.text.replace(/\s+/g, " ").trim(), size: l.size }))
       .filter((l) => l.text.length > 1 && !/^\d+$/.test(l.text)); // fuera números de página sueltos
@@ -198,7 +199,7 @@ export function slidesTextFromPdf(pages: PdfLine[][]): { text: string; pagesWith
       .filter((_, i) => i !== ti)
       .slice(0, MAX_TRIAL_BULLETS)
       .map((l) => `- ${l.text.replace(/^[-*•]\s*/, "").slice(0, 120)}`);
-    blocks.push([title, ...bullets].join("\n"));
+    blocks.push([opts.pageMarks ? `${title} [p. ${index + 1}]` : title, ...bullets].join("\n"));
   }
   return { text: blocks.join("\n\n"), pagesWithoutText };
 }

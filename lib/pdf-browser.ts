@@ -12,7 +12,10 @@ interface TextItemLike {
   hasEOL?: boolean;
 }
 
-export async function slidesFromPdfFile(file: File): Promise<{ text: string; pages: number; pagesWithoutText: number }> {
+export async function slidesFromPdfFile(
+  file: File,
+  opts: { pageMarks?: boolean } = {},
+): Promise<{ text: string; pages: number; pagesWithoutText: number }> {
   if (file.size > MAX_PDF_BYTES) throw new Error("El PDF pesa más de 20 MB; para la vista previa usa uno más liviano.");
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
@@ -51,7 +54,7 @@ export async function slidesFromPdfFile(file: File): Promise<{ text: string; pag
       pages.push(lines);
       page.cleanup();
     }
-    const { text, pagesWithoutText } = slidesTextFromPdf(pages);
+    const { text, pagesWithoutText } = slidesTextFromPdf(pages, opts);
     return { text, pages: total, pagesWithoutText };
   } finally {
     void doc.destroy();

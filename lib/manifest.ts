@@ -185,7 +185,12 @@ export function newTalkId(title: string, suffix = randomSuffix()): string {
 export interface SlideDraft {
   title: string;
   bullets: string[];
+  /** Página del PDF (desde 1), si el título termina en "[p. N]". */
+  page?: number;
 }
+
+/** "Título [p. 3]" → página 3. También acepta "[pág. 3]" y "[p 3]". */
+const PAGE_MARK = /\s*\[\s*p(?:ág|ag)?\.?\s*(\d+)\s*\]\s*$/i;
 
 /**
  * Cada slide es un bloque separado por una línea en blanco. Primera línea = título;
@@ -203,9 +208,15 @@ export function parseSlidesText(text: string): { slides: SlideDraft[]; warnings:
   const slides = blocks.map((lines, i) => {
     const bullet = /^[-*•]\s*/;
     let title = "";
+    let page: number | undefined;
     let rest = lines;
     if (!bullet.test(lines[0])) {
       title = lines[0].replace(/^#+\s*/, "");
+      const mark = PAGE_MARK.exec(title);
+      if (mark) {
+        page = Number(mark[1]);
+        title = title.replace(PAGE_MARK, "");
+      }
       rest = lines.slice(1);
     } else {
       warnings.push(`Slide ${i + 1}: la primera línea empieza con guion; falta el título`);
@@ -214,7 +225,7 @@ export function parseSlidesText(text: string): { slides: SlideDraft[]; warnings:
       if (!bullet.test(l)) warnings.push(`Slide ${i + 1}: "${l}" no empieza con guion; se toma como bullet`);
       return l.replace(bullet, "").trim();
     }).filter(Boolean);
-    return { title, bullets };
+    return page ? { title, bullets, page } : { title, bullets };
   });
   return { slides, warnings };
 }
@@ -259,7 +270,7 @@ export interface JobManifest {
   /** Contrato 2 (opcional): imagen de fondo de los clips. Con un MP4 es el mismo archivo que audioKey. */
   videoKey?: string;
   brand: Brand;
-  slides: Array<{ id: string; title: string; bullets: Array<{ id: string; text: string }> }>;
+  slides: Array<{ id: string; title: string; page?: number; bullets: Array<{ id: string; text: string }> }>;
   // PROPUESTOS (contrato 2, ampliación): el pipeline actual los ignora.
   slidesPdfKey?: string;
   speakers?: Array<{ name: string; handle?: string; imageKey?: string }>;
@@ -298,7 +309,15 @@ export function buildManifest(talkId: string, input: SubmitInput, baseBrand: Bra
   // Un MP4 trae imagen: se usa de fondo en los clips (el sonido sigue saliendo de audioKey).
   if (extOf(manifest.audioKey) === "mp4") manifest.videoKey = manifest.audioKey;
   const pdf = str(input.slidesPdfKey);
-  if (pdf) manifest.slidesPdfKey = pdf;
+  if (pdf) {
+    manifest.slidesPdfKey = pdf;
+    // Contrato 2 (slides[].page): la marca "[p. N]" del título manda; sin marcas, la slide i es la página i.
+    const marked = slides.some((s) => s.page !== undefined);
+    manifest.slides.forEach((slide, i) => {
+      const page = marked ? slides[i].page : i + 1;
+      if (page !== undefined) slide.page = page;
+    });
+  }
   if (speakers.length)
     manifest.speakers = speakers.map(({ name, handle, imageKey }) => ({
       name,
@@ -347,6 +366,11 @@ export function validateManifest(m: JobManifest): FieldError[] {
     m.slides.forEach((s, i) => {
       if (!str(s.title)) e.push({ field: `slides[${i}].title`, message: `la slide ${i + 1} no tiene título` });
       if (!s.bullets?.length) e.push({ field: `slides[${i}].bullets`, message: `la slide ${i + 1} necesita al menos un bullet` });
+      if (s.page !== undefined) {
+        if (!m.slidesPdfKey) e.push({ field: `slides[${i}].page`, message: `la slide ${i + 1} dice una página, pero no hay PDF` });
+        else if (!Number.isInteger(s.page) || s.page < 1)
+          e.push({ field: `slides[${i}].page`, message: `la página de la slide ${i + 1} tiene que ser un entero desde 1` });
+      }
       s.bullets?.forEach((b, j) => {
         if (!str(b.text)) e.push({ field: `slides[${i}].bullets[${j}]`, message: "bullet vacío" });
         else if (b.text.length > 300) e.push({ field: `slides[${i}].bullets[${j}]`, message: "máximo 300 caracteres por bullet" });
